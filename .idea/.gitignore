@@ -3,3 +3,9 @@
 /workspace.xml
 # Editor-based HTTP Client requests
 /httpRequests/
+/copilot.data.migration.agent.xml
+/misc.xml
+/modules.xml
+/Bankrupcy_Prediction.iml
+/inspectionProfiles/profiles_settings.xml
+/inspectionProfiles/Project_Default.xml
