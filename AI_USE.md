@@ -58,6 +58,7 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 33 | 2026-11-29 21:50 | 📚 Explanation | Why the firms-kept count rises with h: cumulative count over EXIT_LAG_M |
 | 34 | 2026-11-29 21:52 | 📚 Explanation | h is not MAX_GAP_MONTHS += h: two different segments of the timeline |
 | 35 | 2026-11-29 21:58 | 🔍 Code Review | Checked the user's EXIT_FLAG counts: they match, but the loop varies MAX_GAP_MONTHS, not h |
+| 36 | 2026-11-30 10:10 | 📝 Documentation / Writing | Rewrote README.md from the project proposal: aims, data, pipeline, models, setup |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -508,3 +509,16 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Gave the call for the h table (fixed max_gap, filter `EXIT_LAG_M <= h`, `n_unique` on GVKEY), and noted that the sweep only needs `Exit_Events` to be rerun, not the whole build.
 
 **Files changed:** `AI_USE.md`
+
+### #36 · 2026-11-30 10:10 · 📝 Documentation / Writing
+
+**Query**
+> Please create the readme to be more interesting. Here is the project proposal . (attached: project proposal PDF, "Predicting US Firm Bankruptcy")
+
+**Answer**
+- Rewrote README.md from the proposal and the current code: research question with the two reference studies, the three aims, data sources, models and evaluation (AUC, error rates).
+- Added a Mermaid pipeline diagram and the design choices already in `Data_Cleaner.py` (3-month lag, EXIT_<h>M horizons 3–24, MAX_GAP_MONTHS timing check, UNKNOWN labels, leak-proof labels, time-based split).
+- Added repo layout, setup steps (polars, pyarrow, vortex-data), limitations, AI-use link, references and license.
+- Left the student number out of the public README; noted the WRDS data is not included.
+
+**Files changed:** `README.md`, `AI_USE.md`
