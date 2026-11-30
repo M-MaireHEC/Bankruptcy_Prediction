@@ -59,6 +59,7 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 34 | 2026-11-29 21:52 | 📚 Explanation | h is not MAX_GAP_MONTHS += h: two different segments of the timeline |
 | 35 | 2026-11-29 21:58 | 🔍 Code Review | Checked the user's EXIT_FLAG counts: they match, but the loop varies MAX_GAP_MONTHS, not h |
 | 36 | 2026-11-30 10:10 | 📝 Documentation / Writing | Rewrote README.md from the project proposal: aims, data, pipeline, models, setup |
+| 37 | 2026-11-30 10:13 | 📝 Documentation / Writing | Made README.md professional: removed emojis, bold emphasis and casual wording |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -520,5 +521,17 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Added a Mermaid pipeline diagram and the design choices already in `Data_Cleaner.py` (3-month lag, EXIT_<h>M horizons 3–24, MAX_GAP_MONTHS timing check, UNKNOWN labels, leak-proof labels, time-based split).
 - Added repo layout, setup steps (polars, pyarrow, vortex-data), limitations, AI-use link, references and license.
 - Left the student number out of the public README; noted the WRDS data is not included.
+
+**Files changed:** `README.md`, `AI_USE.md`
+
+### #37 · 2026-11-30 10:13 · 📝 Documentation / Writing
+
+**Query**
+> remove the emojis etc, should be professional
+
+**Answer**
+- Removed all emojis from the README headings and replaced the rhetorical opening question with a one-sentence project description.
+- Rewrote casual phrasing in neutral academic tone (research question, aims as in the proposal, evaluation, limitations); dropped most bold emphasis.
+- Renamed sections and bullets (e.g. "Research question", "Data pipeline", "Exit timing check", "No label leakage"). Content and structure otherwise unchanged.
 
 **Files changed:** `README.md`, `AI_USE.md`

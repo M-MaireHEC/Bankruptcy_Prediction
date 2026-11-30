@@ -1,40 +1,37 @@
-# 📉 Predicting US Firm Bankruptcy
+# Predicting US Firm Bankruptcy
 
-> **Can a machine see a bankruptcy coming before the market does?**
-> This project puts that claim to the test on almost a century of US stock market data.
+This project tests whether machine learning models predict the bankruptcy of US listed firms more accurately than conventional models, using CRSP and Compustat data from 1927 to 2025.
 
-*Advanced Data Analysis project · Martin Maire*
+Advanced Data Analysis project, Martin Maire.
 
----
+## Research question
 
-## 🧭 The question
-
-Studies report that machine learning predicts firm bankruptcy far better than the classic models:
+Prior studies report that machine learning outperforms conventional bankruptcy prediction models:
 
 | Study | Sample | Result |
 |---|---|---|
-| Barboza, Kimura & Altman (2017) [1] | North American firms | Random forest **87 %** test accuracy, against 76 % for logistic regression and 52 % for discriminant analysis |
-| Shetty, Musa & Brédart (2022) [2] | Belgian SMEs | Only **three financial ratios** reach 82–83 % accuracy; more complex models add little |
+| Barboza, Kimura & Altman (2017) [1] | North American firms | Random forest 87 % test accuracy, against 76 % for logistic regression and 52 % for discriminant analysis |
+| Shetty, Musa & Brédart (2022) [2] | Belgian SMEs | Only three financial ratios reach 82–83 % accuracy; more complex models add little |
 
-So which is it: do we need heavy machinery, or do three ratios do the job? This project checks both claims on **US listed equities**.
+This project tests both findings on US listed equities.
 
-## 🎯 Aims
+## Aims
 
-1. **Replicate.** Does machine learning reach the reported ~87 % accuracy on US equities?
-2. **Transfer.** Do the three Belgian ratios (**return on assets**, **current ratio**, **solvency ratio**) work as well for US firms?
-3. **Extend.** Does more information (other financial ratios, stock returns) improve the prediction?
+1. Verify whether machine learning reaches the reported accuracy of about 87 % on US equities.
+2. Test whether the three ratios from the Belgian study (return on assets, current ratio, solvency ratio) perform as well for US firms.
+3. Test whether additional information (other financial ratios, stock returns) improves accuracy.
 
-## 🗄️ Data
+## Data
 
 | Source | Content |
 |---|---|
-| **CRSP** | Monthly stock prices and returns for US equities, 1927–2025 |
-| **Compustat** | Financial statements, annual and quarterly |
-| **Compustat–CRSP link table** | Firm identifiers and deletion (delisting) reasons and dates |
+| CRSP | Monthly stock prices and returns for US equities, 1927–2025 |
+| Compustat | Financial statements, annual and quarterly |
+| Compustat–CRSP link table | Firm identifiers and deletion (delisting) reasons and dates |
 
-Bankruptcies are identified from the delisting codes. The raw data comes from WRDS under licence and is **not included** in this repository.
+Bankruptcies are identified from the delisting codes. The raw data comes from WRDS under licence and is not included in this repository.
 
-## 🔧 How the pipeline works
+## Data pipeline
 
 ```mermaid
 flowchart LR
@@ -49,15 +46,15 @@ flowchart LR
     H --> I[Models]
 ```
 
-A few design choices keep the results honest:
+The following design choices prevent look-ahead bias and label noise:
 
 - **No look-ahead.** Financial statements are lagged by 3 months (`LAG_MONTH`), so a model only sees what investors could actually see on that date.
-- **Several horizons.** Each firm-month gets a label `EXIT_<h>M` for h = 3, 6, …, 24 months: "will this firm exit within h months, and why?"
-- **Trusted timing only.** A delisting is used only if the deletion date falls within 12 months of the last trade (`MAX_GAP_MONTHS`). Otherwise the price may have stopped for a data gap, and the label is set to `UNKNOWN` and left out of training.
-- **Leak-proof labels.** All future information (deletion date, reason, last trade) is dropped once the labels are built.
-- **Time-based split.** Models train on earlier years and are tested on later ones, never on a random shuffle.
+- **Prediction horizons.** Each firm-month gets a label `EXIT_<h>M` for h = 3, 6, …, 24 months: whether the firm exits within h months, and the reason for the exit.
+- **Exit timing check.** A delisting is used only if the deletion date falls within 12 months of the last trade (`MAX_GAP_MONTHS`). Otherwise the price may have stopped for a data gap, and the label is set to `UNKNOWN` and left out of training.
+- **No label leakage.** All future information (deletion date, reason, last trade) is dropped once the labels are built.
+- **Time-based split.** Models train on earlier years and are tested on later ones, not on a random split.
 
-## 🤖 Models
+## Models
 
 | Model | Role |
 |---|---|
@@ -66,11 +63,11 @@ A few design choices keep the results honest:
 | Support vector machine | Margin-based classifier |
 | Neural network | Non-linear learner |
 
-## 📏 Evaluation
+## Evaluation
 
-Bankruptcies are rare: a model that always says "no bankruptcy" is right almost every time and useless. Results therefore report **AUC** and **error rates** (missed bankruptcies and false alarms) alongside accuracy.
+Bankruptcies are rare, so a model that never predicts bankruptcy still reaches high accuracy. Results therefore report AUC and error rates (type I and type II errors) alongside accuracy.
 
-## 📁 Repository layout
+## Repository layout
 
 ```
 Bankrupcy_Prediction/
@@ -85,7 +82,7 @@ Bankrupcy_Prediction/
 └── README.md
 ```
 
-## 🚀 Getting started
+## Getting started
 
 The project uses [Polars](https://pola.rs/), [PyArrow](https://arrow.apache.org/docs/python/) and [Vortex](https://vortex.dev/).
 
@@ -102,19 +99,19 @@ cd Support_Files/Resources
 python Data_Cleaner.py
 ```
 
-## ⚠️ Limitations
+## Limitations
 
-The sample covers **US listed equities only**. Results may not carry over to private firms or SMEs, which are exactly where the Belgian study [2] was run.
+The sample covers US listed equities only. Results may not generalise to private firms or SMEs, the population studied in [2].
 
-## 🤝 AI use
+## AI use
 
 Every request made to the AI assistant during this project is logged, with its date, category and outcome, in [`AI_USE.md`](AI_USE.md).
 
-## 📚 References
+## References
 
 1. Barboza, F., Kimura, H., & Altman, E. (2017). Machine learning models and bankruptcy prediction. *Expert Systems with Applications*, 83, 405–417.
 2. Shetty, S., Musa, M., & Brédart, X. (2022). Bankruptcy prediction using machine learning techniques. *Journal of Risk and Financial Management*, 15(1), 35.
 
-## 📄 License
+## License
 
 Released under the [GNU AGPL v3](LICENSE).
