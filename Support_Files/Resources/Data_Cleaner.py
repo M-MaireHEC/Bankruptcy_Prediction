@@ -1,8 +1,9 @@
 #Cleaner of the raw files
-
-from CONFIG import *
-from Tools import *
-from STANDARD_NAMES import *
+from IMPORTS import *
+from CONFIG import NON_NEGATIVE_ASSETS, DATES_COL, PARQUET_DIR, PARQUET_NAMES, DELIST_CODES, MAX_GAP_MONTHS, HORIZONS, LAG_MONTH, QUARTERS, JOIN_LIST
+from Tools import Join_Fill_Left
+from STANDARD_NAMES import STANDARD_NAMES
+from RATIOS import Compute_Ratios, RATIOS
 
 #Rename the columns to said standard
 def Standard_Rename(df:pl.DataFrame,standard_names:dict[str:str] = STANDARD_NAMES) -> pl.DataFrame:
@@ -153,16 +154,27 @@ def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFram
     result = Order_GVKEY_DATE(df=result)
     result = result.with_columns(pl.all().exclude("GVKEY").forward_fill().over("GVKEY"))
 
+    #Compute Ratios
+    result = Compute_Ratios(df=result)
+
+
     #Labels last, so they are never forward-filled
     result = Add_Exit_Labels(df=result, events_df=Events_DF, horizons=horizons)
     return result
 
 
 if __name__ == "__main__":
-    for HORIZON in HORIZONS:
 
-        df = build(max_gap=HORIZON)
-        print(HORIZON, df["EXIT_FLAG"].value_counts())
+
+    df = build()
+
+    print(df.columns)
+    print(df[RATIOS])
+    for a in RATIOS:
+        print(a)
+        print(df[a].null_count()/len(df[a])*100)
+        print(df[a].null_count())
+        print(df[a].describe())
 
 
 

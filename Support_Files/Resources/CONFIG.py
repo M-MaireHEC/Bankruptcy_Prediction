@@ -1,10 +1,5 @@
 #Config file for all sharable variables
-import pathlib
-from typing import Final
-import vortex as vx
-import polars as pl
-import pyarrow as pa
-import pyarrow.parquet as pq
+from IMPORTS import *
 
 #File paths
 PROJECT_ROOT:Final = pathlib.Path(__file__).parent.parent.parent

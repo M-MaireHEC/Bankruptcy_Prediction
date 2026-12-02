@@ -60,6 +60,11 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 35 | 2026-11-29 21:58 | 🔍 Code Review | Checked the user's EXIT_FLAG counts: they match, but the loop varies MAX_GAP_MONTHS, not h |
 | 36 | 2026-11-30 10:10 | 📝 Documentation / Writing | Rewrote README.md from the project proposal: aims, data, pipeline, models, setup |
 | 37 | 2026-11-30 10:13 | 📝 Documentation / Writing | Made README.md professional: removed emojis, bold emphasis and casual wording |
+| 38 | 2026-12-02 15:03 | 🐛 Debugging | Explained why ROA column was missing (alias on denominator only) and flagged shift direction |
+| 39 | 2026-12-02 15:22 | 🐛 Debugging | Fixed when/then/over/alias chains in ROA, CURRENT_RATIO and SOLVENCY_RATIO |
+| 40 | 2026-12-02 15:59 | 📊 Data & Modeling | Diagnosed 15-35% nulls in ratios: mostly items firms never report, zero inventory, negative equity |
+| 41 | 2026-12-02 16:05 | 💡 Opinion / Advice | Discussed winsorising vs keeping extremes; tails show 3-14x higher liquidation rates |
+| 42 | 2026-12-02 16:10 | 💡 Opinion / Advice | Clarified: no winsorising by default; asinh + tail flags for linear/NN, raw for XGBoost |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -535,3 +540,68 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Renamed sections and bullets (e.g. "Research question", "Data pipeline", "Exit timing check", "No label leakage"). Content and structure otherwise unchanged.
 
 **Files changed:** `README.md`, `AI_USE.md`
+
+### #38 · 2026-12-02 15:03 · 🐛 Debugging
+
+**Query**
+> why ROA not computed ? #Compute ROA
+> def ROA(df:pl.DataFrame) -> pl.DataFrame:
+>     return df.with_columns(pl.col("NET_INCOME_Q")*2/(pl.col("ASSETS").shift(-1)+pl.col("ASSETS")).alias("ROA"))
+
+**Answer**
+- `.alias("ROA")` was attached to the parenthesised denominator, not the whole ratio, so the result kept the left operand's name (`NET_INCOME_Q`) and overwrote that column instead of creating `ROA`.
+- Fix: wrap the whole expression before `.alias("ROA")`.
+- Also flagged: `shift(-1)` takes the next row's assets (look-ahead) and is not grouped by firm; suggested `shift(1).over("GVKEY")` on data sorted by GVKEY/date.
+
+**Files changed:** `AI_USE.md`
+
+### #39 · 2026-12-02 15:22 · 🐛 Debugging
+
+**Query**
+> I have some issues with my aliases could you please fix it ? (followed by pasted `ROA`, `CURRENT_RATIO` and `SOLVENCY_RATIO` functions from `Data_Cleaner.py`, each using `pl.when(...).then(...).over("GVKEY").otherwise(None).alias(...)`; condensed)
+
+**Answer**
+- `SOLVENCY_RATIO` broke because `.over("GVKEY")` came after `.then(...)` and before `.otherwise(...)`. That turns the when/then into a plain expression, so `.otherwise` no longer exists. Its condition `pl.when(pl.col("LIABILITIES"))` also had no `> 0`.
+- Rewrote all three as `when(cond).then(value).otherwise(None).alias(name)`. Removed `.over` from the two plain ratios, because only the `shift` needs it.
+- In `ROA`, the lag is now `shift(1).over("GVKEY")` on assets only. The guard is now average assets > 0 instead of current assets > 0.
+- Tested the three functions on toy data with the project venv: the outputs are correct and the column names are right.
+
+**Files changed:** `Support_Files/Resources/Data_Cleaner.py`, `AI_USE.md`
+
+### #40 · 2026-12-02 15:59 · 📊 Data & Modeling
+
+**Query**
+> I see quite the nulls in the dataset : between 15 to 30% (pasted the printout from `Data_Cleaner.py`: head of the 7 ratio columns plus null % and `describe()` per ratio; ROA 13.6%, CURRENT_RATIO 25.6%, SOLVENCY 17.3%, ROE 15.4%, ASSETS_TURNOVER 13.7%, INVENTORY_TURNOVER 35.4%, GROSS_MARGIN 19.5%; condensed)
+
+**Answer**
+- Ran `build()` and split each ratio's nulls by cause: missing input, the firm's first row (no lag yet), a lag gap, or a guard failure (denominator <= 0). The four counts add up to the total for every ratio.
+- Missing inputs cause most nulls. After the forward-fill, these are mostly firms that **never** report that item (e.g. 258k of the 318k null CURRENT_ASSETS rows) plus rows before the firm's first report. These are not bugs in the ratio code.
+- INVENTORY_TURNOVER: 263k of its 446k nulls come from INVENTORY = 0 (firms without inventory). ROE: 39k come from negative equity. GROSS_MARGIN: 32k come from revenue <= 0. These nulls come from the guards and are expected.
+- The 1960s are almost 100% null (financial data is sparse then), and the first row of each firm accounts for about 19k nulls in the lagged ratios.
+- Suggested next steps: drop or flag rows before the first report and the 1960s, add missing-value indicator flags, and either treat CURRENT_RATIO as structurally missing for financials (NAICS 52) or exclude financial firms. Check the extreme min/max values (winsorise).
+
+**Files changed:** `AI_USE.md`
+
+### #41 · 2026-12-02 16:05 · 💡 Opinion / Advice
+
+**Query**
+> I understand the winsorize but I am afraid that in my case extreme values could bring information. bankruptcy signals could arise from that. discuss
+
+**Answer**
+- Checked on the built data: the 12-month LIQUIDATION rate is 3-14x higher in the ratio tails than in the p5-p95 middle (e.g. CURRENT_RATIO 0.73% below p1 and 0.97% above p99, against 0.07% in the middle). Both tails carry signal. Rows with null ratios also have higher rates.
+- Winsorising caps values without removing rows, so the ranking survives, but it merges all values beyond the cap.
+- Advice per model: XGBoost uses raw values, since trees ignore scale. Logistic regression gets a signed-log (asinh) or rank transform plus tail and missing indicator flags. The neural network gets asinh or quantile-scaled inputs.
+- Fit any cut-offs on the training years only, to avoid leakage. Noted that EXIT_12M is mostly ACQUISITION, so the bankruptcy target should probably be LIQUIDATION or similar codes.
+
+**Files changed:** `AI_USE.md`
+
+### #42 · 2026-12-02 16:10 · 💡 Opinion / Advice
+
+**Query**
+> so you would recommend winsorizing nevertheless
+
+**Answer**
+- No, not as the default. XGBoost gets raw ratios. Logistic regression and the neural network get an asinh transform plus tail flags (p1/p99 from training years) and missing-value flags, instead of a hard cap.
+- Winsorising (1/99, training-years cut-offs) is kept only as a robustness check or for comparison with prior studies that winsorise, and should be reported as such.
+
+**Files changed:** `AI_USE.md`

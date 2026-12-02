@@ -1,6 +1,7 @@
 #Common functions to be called in other files
 
-from CONFIG import *
+from IMPORTS import *
+from CONFIG import CLEAN_DATA_DIR, JOIN_LIST
 
 #Create a LazyFrame of the master.parquet
 def Lazy_read()-> pl.lazyframe.frame.LazyFrame:
