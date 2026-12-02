@@ -74,7 +74,7 @@ def BVPS(df:pl.DataFrame) -> pl.DataFrame:
 #Earnings per share
 def EPS(df:pl.DataFrame) -> pl.DataFrame:
     avg_common_shares = (pl.col("SHARES_OUTSTANDING_M").shift(1).over("GVKEY") + pl.col("SHARES_OUTSTANDING_M")) / 2
-    return df.with_columns(pl.when(avg_common_shares > 0).then((pl.col("NET_INCOME")-pl.col("PREFERED_DIVIDENDS_YTD"))/avg_common_shares).otherwise(None).alias("EPS"))
+    return df.with_columns(pl.when(avg_common_shares > 0).then((pl.col("NET_INCOME_Q")-pl.col("PREFERRED_DIVIDENDS_YTD"))/avg_common_shares).otherwise(None).alias("EPS"))
 
 #Dividends per Share
 def DPS(df:pl.DataFrame) -> pl.DataFrame:

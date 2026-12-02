@@ -1,6 +1,7 @@
 #Cleaner of the raw files
 from IMPORTS import *
 from CONFIG import NON_NEGATIVE_ASSETS, DATES_COL, PARQUET_DIR, PARQUET_NAMES, DELIST_CODES, MAX_GAP_MONTHS, HORIZONS, LAG_MONTH, QUARTERS, JOIN_LIST
+from Support_Files.Resources.CONFIG import CLEAN_DATA_DIR
 from Tools import Join_Fill_Left
 from STANDARD_NAMES import STANDARD_NAMES
 from RATIOS import Compute_Ratios, RATIOS
@@ -160,6 +161,10 @@ def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFram
 
     #Labels last, so they are never forward-filled
     result = Add_Exit_Labels(df=result, events_df=Events_DF, horizons=horizons)
+
+    #save into parquet file
+    result.write_parquet(CLEAN_DATA_DIR/f"master_{MAX_GAP_MONTHS}.parquet")
+
     return result
 
 
