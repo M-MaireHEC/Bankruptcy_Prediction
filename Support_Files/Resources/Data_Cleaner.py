@@ -1,10 +1,16 @@
 #Cleaner of the raw files
 from IMPORTS import *
 from CONFIG import NON_NEGATIVE_ASSETS, DATES_COL, PARQUET_DIR, PARQUET_NAMES, DELIST_CODES, MAX_GAP_MONTHS, HORIZONS, LAG_MONTH, QUARTERS, JOIN_LIST
-from Support_Files.Resources.CONFIG import CLEAN_DATA_DIR
-from Tools import Join_Fill_Left
+from CONFIG import CLEAN_DATA_DIR, CRSP_DELIST_CODES, CRSP_DELIST_ACTIONS, CRSP_PRIORITY_REASONS, DISTRESS_PRIORITY, CRSP_SEVERITY, LINK_PRIMARY, LINK_TYPES
 from STANDARD_NAMES import STANDARD_NAMES
 from RATIOS import Compute_Ratios, RATIOS
+
+def Join_Fill_Left(left: pl.DataFrame, right: pl.DataFrame, on: list = JOIN_LIST, how: str = "left") -> pl.DataFrame:
+    common = [c for c in left.columns if c in right.columns and c not in on]
+    out = left.join(right, on=on, how=how, suffix="_right")
+    return (out
+            .with_columns([pl.coalesce(c, f"{c}_right").alias(c) for c in common])
+            .drop([f"{c}_right" for c in common]))
 
 #Rename the columns to said standard
 def Standard_Rename(df:pl.DataFrame,standard_names:dict[str:str] = STANDARD_NAMES) -> pl.DataFrame:
@@ -53,6 +59,64 @@ def Delist_Code_Decryption(df:pl.DataFrame) -> pl.DataFrame:
     df = df.unique(subset="GVKEY", keep="first")
     return df
 
+#One row per GVKEY with the CRSP delisting reason and date
+#CRSP is per security (PERMNO): decode each security, map it to its GVKEY through the link table, then keep one event per GVKEY
+def CRSP_Delist_Events(link_df:pl.DataFrame) -> pl.DataFrame:
+    #Only the needed columns (the CRSP file is large); the delisting info sits on the rows where DelActionType is filled
+    crsp = (pl.scan_parquet(PARQUET_DIR/PARQUET_NAMES["CRSP"])
+            .select("PERMNO", "SecurityEndDt", "DelActionType", "DelReasonType")
+            .filter(pl.col("DelActionType") != "N/A")
+            .unique(subset="PERMNO", keep="first")
+            .collect())
+    #Decode: action/reason first, then the action alone (codes not listed, e.g. GEX, stay null)
+    key = pl.col("DelActionType") + "/" + pl.col("DelReasonType")
+    crsp = crsp.with_columns(
+        pl.coalesce(key.replace_strict(CRSP_DELIST_CODES, default=None, return_dtype=pl.String),
+                    pl.col("DelActionType").replace_strict(CRSP_DELIST_ACTIONS, default=None, return_dtype=pl.String)).alias("CRSP_REASON"),
+        pl.col("SecurityEndDt").str.to_date("%Y-%m-%d").alias("CRSP_END"))
+    crsp = crsp.drop_nulls("CRSP_REASON")
+    #Link PERMNO -> GVKEY: primary and researched links, delisting inside the link period (compared by month, "E" = still active)
+    links = (link_df.filter(pl.col("PRIMARY_LINK").is_in(LINK_PRIMARY) & pl.col("LINK_TYPE").is_in(LINK_TYPES))
+             .select("GVKEY", "LPERMNO",
+                     pl.col("LINK_START_DATE").str.to_date("%Y-%m-%d").dt.month_start().alias("LINK_START"),
+                     pl.when(pl.col("LINK_END_DATE") == "E").then(None).otherwise(pl.col("LINK_END_DATE"))
+                       .str.to_date("%Y-%m-%d").dt.month_end().alias("LINK_END")))
+    df = crsp.join(links, left_on="PERMNO", right_on="LPERMNO", how="inner")
+    df = df.filter((pl.col("CRSP_END") >= pl.col("LINK_START")) & (pl.col("LINK_END").is_null() | (pl.col("CRSP_END") <= pl.col("LINK_END"))))
+    #One event per GVKEY: the firm exits when its last security stops; same date -> most severe reason
+    severity = pl.col("CRSP_REASON").replace_strict({r: i for i, r in enumerate(CRSP_SEVERITY)}, default=len(CRSP_SEVERITY), return_dtype=pl.Int32)
+    df = (df.with_columns(severity.alias("SEVERITY"))
+          .sort(["GVKEY", "CRSP_END", "SEVERITY"], descending=[False, True, False])
+          .unique(subset="GVKEY", keep="first")
+          .select("GVKEY", "CRSP_REASON", pl.col("CRSP_END").dt.month_end().alias("CRSP_DATE")))
+    return df
+
+#Combine Compustat and CRSP events: one row per GVKEY with DEL_REASON, DEL_SOURCE, COMP_DATE and CRSP_DATE
+#Conflict rule: a distress reason (DISTRESS_PRIORITY order) wins from either source; otherwise CRSP wins for CRSP_PRIORITY_REASONS; otherwise Compustat
+#Both dates are kept (COMP_DATE, CRSP_DATE): Exit_Events checks the timing against either one
+#DEL_SOURCE (source of the reason): BOTH (agree) | COMPUSTAT | CRSP (only one source) | CONFLICT_CRSP / CONFLICT_COMPUSTAT (who won)
+def Merge_Delist_Events(compustat_df:pl.DataFrame, crsp_df:pl.DataFrame) -> pl.DataFrame:
+    df = (compustat_df.select("GVKEY", pl.col("DEL_REASON").alias("COMP_REASON"), pl.col("DELETION_DATE").alias("COMP_DATE"))
+          .join(crsp_df, on="GVKEY", how="full", coalesce=True))
+    comp, crsp = pl.col("COMP_REASON"), pl.col("CRSP_REASON")
+    #Rank of the distress reasons (lower = stronger); every other reason gets the same, weakest rank
+    rank = lambda c: c.replace_strict({r: i for i, r in enumerate(DISTRESS_PRIORITY)}, default=len(DISTRESS_PRIORITY), return_dtype=pl.Int32)
+    use_crsp = crsp.is_not_null() & (comp.is_null() | (comp == crsp) | (rank(crsp) < rank(comp))
+                                     | ((rank(crsp) == rank(comp)) & crsp.is_in(CRSP_PRIORITY_REASONS)))
+    source = (pl.when(comp.is_not_null() & crsp.is_not_null() & (comp == crsp)).then(pl.lit("BOTH"))
+              .when(crsp.is_null()).then(pl.lit("COMPUSTAT"))
+              .when(comp.is_null()).then(pl.lit("CRSP"))
+              .when(use_crsp).then(pl.lit("CONFLICT_CRSP"))
+              .otherwise(pl.lit("CONFLICT_COMPUSTAT")))
+    df = df.with_columns(
+        pl.when(use_crsp).then(crsp).otherwise(comp).alias("DEL_REASON"),
+        source.alias("DEL_SOURCE"))
+    return df.select("GVKEY", "DEL_REASON", "DEL_SOURCE", "COMP_DATE", "CRSP_DATE")
+
+#Print how the two sources agree (to report the label construction)
+def Report_Delist_Sources(events_df:pl.DataFrame) -> None:
+    print(events_df.group_by("DEL_SOURCE", "DEL_REASON").len().sort("DEL_SOURCE", "len", descending=[False, True]))
+
 #Reorder the entries per GVKEY first then by DATE
 def Order_GVKEY_DATE(df:pl.DataFrame) -> pl.DataFrame:
     df = df.sort("GVKEY","DATE",descending=False)
@@ -60,15 +124,24 @@ def Order_GVKEY_DATE(df:pl.DataFrame) -> pl.DataFrame:
 
 #One row per GVKEY with the exit timing
 #LAST_TRADE: last month with a price | EXIT_DATE: first month without trading
-#EXIT_TIMING_OK: the deletion date is at most max_gap months after the last trade (otherwise the stop may be a data gap)
+#EXIT_TIMING_OK: the exit can be dated, i.e. one of the two deletion dates is close to the last trade (otherwise the stop may be a data gap)
+#   Compustat date: at most max_gap months after the last trade
+#   CRSP date: within max_gap months on either side (the stock can keep trading OTC for a while after the exchange drops it)
+#A CRSP-only event more than max_gap months before the last trade is a security leaving the exchange while the firm keeps trading: not a firm exit, so it is removed
 def Exit_Events(ret_df:pl.DataFrame, delist_df:pl.DataFrame, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFrame:
     last_trade = (ret_df.filter(pl.col("PRICE_CLOSE_M").is_not_null())
                   .group_by("GVKEY").agg(pl.col("DATE").max().alias("LAST_TRADE")))
     df = last_trade.join(delist_df, on="GVKEY", how="full", coalesce=True)
+    lt = pl.col("LAST_TRADE")
+    upper = lt.dt.offset_by(f"{max_gap}mo").dt.month_end()
+    lower = lt.dt.offset_by(f"-{max_gap}mo").dt.month_end()
+    comp_ok = pl.col("COMP_DATE").is_between(lt, upper).fill_null(False)
+    crsp_ok = pl.col("CRSP_DATE").is_between(lower, upper).fill_null(False)
+    still_trading = (pl.col("DEL_SOURCE") == "CRSP") & (pl.col("CRSP_DATE") < lower).fill_null(False)
     df = df.with_columns(
-        pl.col("LAST_TRADE").dt.offset_by("1mo").dt.month_end().alias("EXIT_DATE"),
-        pl.col("DELETION_DATE").is_between(pl.col("LAST_TRADE"), pl.col("LAST_TRADE").dt.offset_by(f"{max_gap}mo").dt.month_end())
-          .fill_null(False).alias("EXIT_TIMING_OK"))
+        lt.dt.offset_by("1mo").dt.month_end().alias("EXIT_DATE"),
+        (comp_ok | crsp_ok).alias("EXIT_TIMING_OK"),
+        pl.when(still_trading).then(None).otherwise(pl.col("DEL_REASON")).alias("DEL_REASON"))
     return df
 
 #Add one label per horizon: EXIT_<h>M = deletion reason if the firm stops trading within h months after DATE
@@ -99,7 +172,7 @@ def Add_Exit_Labels(df:pl.DataFrame, events_df:pl.DataFrame, horizons:list = HOR
                     .otherwise(None).alias("EXIT_LAG_M"))
     df = df.with_columns(labels)
     #Drop the future information so it can't leak into the features
-    df = df.drop("DELETION_REASON", "DEL_REASON", "DELETION_DATE", "LAST_TRADE", "EXIT_DATE", "EXIT_TIMING_OK")
+    df = df.drop("DEL_SOURCE","DEL_REASON", "COMP_DATE", "CRSP_DATE", "LAST_TRADE", "EXIT_DATE", "EXIT_TIMING_OK")
     return df
 
 #Apply the lag recommended by Fama-French on availability of information
@@ -141,7 +214,9 @@ def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFram
 
     #Get Link table
     Link_DF = Pre_clean("Link Table")
-    Delist_DF = Delist_Code_Decryption(Link_DF)
+    #Delisting events: Compustat (DLRSN) and CRSP (delisting action/reason) combined per GVKEY
+    Delist_DF = Merge_Delist_Events(compustat_df=Delist_Code_Decryption(Link_DF), crsp_df=CRSP_Delist_Events(Link_DF))
+    Report_Delist_Sources(Delist_DF)
 
     #Get Returns columns
     RET_DF = Pre_clean("Returns")
@@ -163,7 +238,7 @@ def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFram
     result = Add_Exit_Labels(df=result, events_df=Events_DF, horizons=horizons)
 
     #save into parquet file
-    result.write_parquet(CLEAN_DATA_DIR/f"master_{MAX_GAP_MONTHS}.parquet")
+    result.write_parquet(CLEAN_DATA_DIR/f"master_{max_gap}.parquet")
 
     return result
 
@@ -181,5 +256,7 @@ if __name__ == "__main__":
         print(df[a].null_count())
         print(df[a].describe())
 
+    df2 = Pre_clean("CRSP")
+    print(df2.columns)
 
 

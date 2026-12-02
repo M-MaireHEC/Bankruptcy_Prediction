@@ -1,7 +1,6 @@
 #Special Namings and definitions
 
-from CONFIG import *
-from Tools import *
+from IMPORTS import *
 
 
 

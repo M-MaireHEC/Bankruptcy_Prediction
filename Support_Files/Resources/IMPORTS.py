@@ -6,3 +6,4 @@ import vortex as vx
 import polars as pl
 import pyarrow as pa
 import pyarrow.parquet as pq
+import plotly.express as px

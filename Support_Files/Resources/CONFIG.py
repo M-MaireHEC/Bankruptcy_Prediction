@@ -9,6 +9,11 @@ CLEAN_DATA_DIR:Final = DATA_DIR / "Cleaned Data"
 RAW_DATA_DIR:Final = DATA_DIR / "Raw Data"
 RESOURCES_DIR:Final = SUPPORT_FILES/ "Resources"
 PARQUET_DIR:Final = RAW_DATA_DIR/ "Parquet"
+RESULTS:Final = SUPPORT_FILES/ "Results"
+VISUALIZATIONS:Final = RESULTS/ "Visualizations"
+HTML_DIR = VISUALIZATIONS / "HTML"
+SVG_DIR = VISUALIZATIONS / "SVG"
+PNG_DIR = VISUALIZATIONS / "PNG"
 
 #Lag before the monthly data is available
 LAG_MONTH:Final = 3
@@ -21,11 +26,12 @@ HORIZONS:Final = [3, 6, 9,12, 15, 18, 21, 24]
 #Max months between the last trade and the deletion date to trust the exit timing
 MAX_GAP_MONTHS:Final = 12
 
-file_paths = [PROJECT_ROOT, SUPPORT_FILES, DATA_DIR, CLEAN_DATA_DIR,RAW_DATA_DIR, RESOURCES_DIR, PARQUET_DIR]
+file_paths = [PROJECT_ROOT, SUPPORT_FILES, DATA_DIR, CLEAN_DATA_DIR,RAW_DATA_DIR, RESOURCES_DIR, PARQUET_DIR,RESULTS,VISUALIZATIONS,HTML_DIR,SVG_DIR,PNG_DIR]
 #ensure the Data path is reachable in any case
 def dir_make():
     for path in file_paths:
         path.mkdir(parents=True, exist_ok=True)
+
 
 dir_make()
 
@@ -69,7 +75,7 @@ QUARTERS:Final = {
 #Adapted from code lists
 DELIST_CODES:Final = {
     1: "ACQUISITION",
-    2: "BRANKRUPTCY",
+    2: "BANKRUPTCY",
     3: "LIQUIDATION",
     4: "ACQUIRER",
     5: "MISSMATCH",
@@ -79,6 +85,30 @@ DELIST_CODES:Final = {
     9: "PRIVATE",
     10: "OTHER",
 }
+
+#CRSP (CIZ format) delisting codes, keyed "DelActionType/DelReasonType"
+#GDR = dropped by the exchange, GLI = liquidation, MER = merger | GEX (moved exchange) is not an exit, so it is left out
+CRSP_DELIST_CODES:Final = {
+    "GDR/BKPY": "BANKRUPTCY",
+    "GDR/INSC": "INSUFFICIENT_CAPITAL",
+    "GDR/INSF": "INSUFFICIENT_FLOAT",
+    "GDR/LP": "LOW_PRICE",
+}
+#Fallback on the action alone when the reason is not in CRSP_DELIST_CODES
+CRSP_DELIST_ACTIONS:Final = {
+    "GLI": "LIQUIDATION",
+    "MER": "ACQUISITION",
+    "GDR": "OTHER",
+}
+#Distress reasons win any conflict, in this order, whichever source gives them (bankrupt firms are often also merged or dropped)
+DISTRESS_PRIORITY:Final = ["BANKRUPTCY", "LIQUIDATION"]
+#Other CRSP reasons that win over Compustat when the two disagree (otherwise Compustat is kept)
+CRSP_PRIORITY_REASONS:Final = ["BANKRUPTCY", "LIQUIDATION", "ACQUISITION"]
+#Compustat-CRSP links kept: primary links only, researched links only
+LINK_PRIMARY:Final = ["P", "C"]
+LINK_TYPES:Final = ["LU", "LC"]
+#Order to pick one CRSP event when a GVKEY has several securities ending the same month (first = kept)
+CRSP_SEVERITY:Final = ["BANKRUPTCY", "LIQUIDATION", "INSUFFICIENT_CAPITAL", "INSUFFICIENT_FLOAT", "LOW_PRICE", "OTHER", "ACQUISITION"]
 
 DATES_COL:Final = ["DATE","DELETION_DATE"]
 

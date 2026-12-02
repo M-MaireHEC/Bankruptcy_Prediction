@@ -25,11 +25,36 @@ This project tests both findings on US listed equities.
 
 | Source | Content |
 |---|---|
-| CRSP | Monthly stock prices and returns for US equities, 1927–2025 |
+| CRSP | Monthly stock prices and returns for US equities, 1927–2025, and the reason and date each security was delisted |
 | Compustat | Financial statements, annual and quarterly |
-| Compustat–CRSP link table | Firm identifiers and deletion (delisting) reasons and dates |
+| Compustat–CRSP link table | Firm identifiers, links between Compustat firms (GVKEY) and CRSP securities (PERMNO), and Compustat deletion reasons and dates |
 
-Bankruptcies are identified from the delisting codes. The raw data comes from WRDS under licence and is not included in this repository.
+The raw data comes from WRDS under licence and is not included in this repository.
+
+### Identifying bankruptcies
+
+Exits are taken from two sources and combined per firm, because neither is complete on its own:
+
+| Source | Field | Strength | Weakness |
+|---|---|---|---|
+| Compustat | Deletion reason (`DLRSN`) | Covers every firm | Records almost no bankruptcies between 2003 and 2008; the deletion date comes a median of 18 months after the stock stops trading |
+| CRSP | Delisting action and reason (`DelActionType`, `DelReasonType`, e.g. `GDR/BKPY`) | Dated when the stock leaves the exchange; captures the 2001–02 and 2008–09 bankruptcy waves | Per security rather than per firm; many reasons are generic ("dropped", reason unavailable) |
+
+CRSP securities are mapped to firms through primary Compustat–CRSP links that are active on the delisting date. When the two sources disagree:
+
+1. A distress reason wins from either source, bankruptcy first, then liquidation (a bankrupt firm is often also recorded as acquired or dropped).
+2. Otherwise CRSP wins when it gives a specific reason (acquisition).
+3. Otherwise the Compustat reason is kept.
+
+CRSP's other distress delistings (insufficient capital, insufficient float, low price) are kept as separate labels. Each build prints how often the two sources agree.
+
+Bankruptcies with a usable exit date (`EXIT_FLAG`, 24-month timing window):
+
+| Period | Compustat only | Compustat + CRSP |
+|---|---|---|
+| 1970–2000 | 175 | 821 |
+| 2001–2015 | 35 | 343 |
+| 2016–2025 | 109 | 199 |
 
 ## Data pipeline
 
@@ -39,7 +64,9 @@ flowchart LR
     B --> C[Lag 3 months<br/>to the date the data was public]
     D[Monthly prices<br/>CRSP] --> E[Join on GVKEY + DATE<br/>forward-fill per firm]
     C --> E
-    F[Link table<br/>deletion reasons] --> G[Exit events<br/>last trade, exit date]
+    F[Link table<br/>Compustat deletion reasons] --> M[Merge delisting events<br/>one per firm]
+    K[CRSP delisting<br/>action and reason] --> M
+    M --> G[Exit events<br/>last trade, exit date]
     D --> G
     E --> H[Exit labels<br/>EXIT_3M ... EXIT_24M]
     G --> H
@@ -50,8 +77,8 @@ The following design choices prevent look-ahead bias and label noise:
 
 - **No look-ahead.** Financial statements are lagged by 3 months (`LAG_MONTH`), so a model only sees what investors could actually see on that date.
 - **Prediction horizons.** Each firm-month gets a label `EXIT_<h>M` for h = 3, 6, …, 24 months: whether the firm exits within h months, and the reason for the exit.
-- **Exit timing check.** A delisting is used only if the deletion date falls within 12 months of the last trade (`MAX_GAP_MONTHS`). Otherwise the price may have stopped for a data gap, and the label is set to `UNKNOWN` and left out of training.
-- **No label leakage.** All future information (deletion date, reason, last trade) is dropped once the labels are built.
+- **Exit timing check.** A delisting is used only if it can be dated close to the last trade, within `MAX_GAP_MONTHS` (12 or 24): the Compustat deletion date up to that many months after the last trade, or the CRSP delisting date that many months on either side (a stock can keep trading over the counter after the exchange drops it). Otherwise the price may have stopped for a data gap, and the label is set to `UNKNOWN` and left out of training. A CRSP-only delisting long before the last trade is a security leaving the exchange while the firm keeps trading, so it is not counted as an exit.
+- **No label leakage.** All future information (deletion dates, reasons and their source, last trade) is dropped once the labels are built.
 - **Time-based split.** Models train on earlier years and are tested on later ones, not on a random split.
 
 ## Models
@@ -74,22 +101,25 @@ Bankrupcy_Prediction/
 ├── Support_Files/
 │   ├── Data/                 # Raw and cleaned data (not tracked)
 │   └── Resources/
-│       ├── CONFIG.py         # Paths, lag, horizons, shared constants
-│       ├── STANDARD_NAMES.py # Column renames, delisting code meanings
-│       ├── Tools.py          # Shared helpers (joins, readers)
-│       └── Data_Cleaner.py   # Builds the labelled firm-month dataset
+│       ├── IMPORTS.py        # Shared third-party imports
+│       ├── CONFIG.py         # Paths, lag, horizons, Compustat and CRSP delisting codes
+│       ├── STANDARD_NAMES.py # Column renames to standard names
+│       ├── RATIOS.py         # Financial ratios (ROA, current ratio, solvency, ...)
+│       ├── Data_Cleaner.py   # Builds the labelled firm-month dataset
+│       ├── Tools.py          # Shared helpers (reads the cleaned dataset, builds it if missing)
+│       └── VISUALS.py        # Figures for the report (HTML, SVG, PNG)
 ├── AI_USE.md                 # Log of every AI-assisted request
 └── README.md
 ```
 
 ## Getting started
 
-The project uses [Polars](https://pola.rs/), [PyArrow](https://arrow.apache.org/docs/python/) and [Vortex](https://vortex.dev/).
+The project uses [Polars](https://pola.rs/), [PyArrow](https://arrow.apache.org/docs/python/), [Vortex](https://vortex.dev/) and [Plotly](https://plotly.com/python/) (with [Kaleido](https://github.com/plotly/Kaleido) to export static images).
 
 ```bash
 python -m venv venv
 venv\Scripts\activate          # Windows (source venv/bin/activate on macOS/Linux)
-pip install polars pyarrow vortex-data
+pip install polars pyarrow vortex-data plotly kaleido
 ```
 
 Put the WRDS extracts as Parquet files in `Support_Files/Data/Raw Data/Parquet/` (file names are listed in `PARQUET_NAMES` in `CONFIG.py`), then build the dataset:
@@ -98,6 +128,8 @@ Put the WRDS extracts as Parquet files in `Support_Files/Data/Raw Data/Parquet/`
 cd Support_Files/Resources
 python Data_Cleaner.py
 ```
+
+This writes `Support_Files/Data/Cleaned Data/master_<MAX_GAP_MONTHS>.parquet`. Rebuild after changing `MAX_GAP_MONTHS` or the delisting codes in `CONFIG.py`. The figures are then produced with `python VISUALS.py`.
 
 ## Limitations
 

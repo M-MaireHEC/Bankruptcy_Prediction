@@ -65,6 +65,19 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 40 | 2026-12-02 15:59 | 📊 Data & Modeling | Diagnosed 15-35% nulls in ratios: mostly items firms never report, zero inventory, negative equity |
 | 41 | 2026-12-02 16:05 | 💡 Opinion / Advice | Discussed winsorising vs keeping extremes; tails show 3-14x higher liquidation rates |
 | 42 | 2026-12-02 16:10 | 💡 Opinion / Advice | Clarified: no winsorising by default; asinh + tail flags for linear/NN, raw for XGBoost |
+| 43 | 2026-12-02 18:50 | 🐛 Debugging | VISUALS.py crash: master_12.parquet not found (interrupted) |
+| 44 | 2026-12-02 18:51 | 💡 Opinion / Advice | Use EXIT_FLAG instead of DEL_REASON for the bankruptcy histogram |
+| 45 | 2026-12-02 18:57 | 📚 Explanation | Do the pathlib paths in CONFIG.py work on a Mac? |
+| 46 | 2026-12-02 18:59 | 📚 Explanation | Which type hint to use for path parameters (pathlib.Path) |
+| 47 | 2026-12-02 19:02 | 🐛 Debugging | Circular import Tools ↔ Data_Cleaner: how to fix, is `import as` good practice |
+| 48 | 2026-12-02 19:06 | 🐛 Debugging | New circular import Tools → Data_Cleaner → STANDARD_NAMES → Tools |
+| 49 | 2026-12-02 19:10 | 🐛 Debugging | Empty bankruptcy histogram: string y makes px sum text values |
+| 50 | 2026-12-02 19:44 | 💡 Opinion / Advice | Train/val/test split: time-based vs random firm split (look-ahead bias) |
+| 51 | 2026-12-02 19:50 | 📊 Data & Modeling | Why so few 2001–2015 bankruptcies: Compustat DLRSN gap, timing filter; CRSP BKPY as alternative |
+| 52 | 2026-12-02 20:02 | 💡 Opinion / Advice | Plan to merge CRSP and Compustat delisting reasons (OR, CRSP priority) |
+| 53 | 2026-12-02 20:08 | ✨ Feature / Implementation | Combined CRSP + Compustat delisting events in Data_Cleaner; rebuilt master_24 |
+| 54 | 2026-12-02 20:19 | 🐛 Debugging | text_auto rejected: passed to update_layout instead of px.histogram |
+| 55 | 2026-12-02 20:22 | 📝 Documentation / Writing | README updated: CRSP + Compustat bankruptcy identification, timing rule, layout, setup |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -605,3 +618,166 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Winsorising (1/99, training-years cut-offs) is kept only as a robustness check or for comparison with prior studies that winsorise, and should be reported as such.
 
 **Files changed:** `AI_USE.md`
+
+### #43 · 2026-12-02 18:50 · 🐛 Debugging
+
+**Query**
+> (Pasted traceback) VISUALS.py → Lazy_read() → FileNotFoundError: `Support_Files/Data/Cleaned Data/master_12.parquet`
+
+**Answer**
+- Cause: `Lazy_read()` scans `master_{MAX_GAP_MONTHS}.parquet` (`master_12.parquet`), but the folder only holds the old `master.parquet` (Nov 12). `Build()` in Data_Cleaner.py must be rerun to create it.
+- The user interrupted before a fix was made; the answer went into #44.
+
+**Files changed:** None
+
+### #44 · 2026-12-02 18:51 · 💡 Opinion / Advice
+
+**Query**
+> should I use better EXIT_FLAG instead ? (with VISUALS.py `Bankruptcy_Histogram` pasted)
+
+**Answer**
+- Yes. `DEL_REASON` is set on every monthly row of a delisted firm, so the histogram would count firm-months over each firm's whole history. `EXIT_FLAG` is set only on the firm's last row and only when the exit timing is reliable, so it counts one event per firm at its exit date.
+- The filter returns nothing anyway: `DELIST_CODES[2]` in CONFIG.py is spelled `"BRANKRUPTCY"`. Fix the spelling and rerun `Build()`, which also creates the missing `master_12.parquet`.
+- Use `px.histogram(df, x="DATE")` with no string `y`. Optionally group by year.
+- No code was changed. Offered to apply the fixes.
+
+**Files changed:** `AI_USE.md`
+
+### #45 · 2026-12-02 18:57 · 📚 Explanation
+
+**Query**
+> the way my paths are implemented would work on a mac ? <class 'pathlib.WindowsPath'>
+
+**Answer**
+- Yes. `pathlib.Path` creates `WindowsPath` on Windows and `PosixPath` on macOS/Linux. Building paths with `/` from `__file__` makes them portable, and no hardcoded `C:\` or backslash strings were found.
+- The folder names with spaces ("Cleaned Data", "Raw Data") work on every OS.
+- Caveats: Linux filesystems are case-sensitive, so `PARQUET_NAMES` must match the on-disk spelling exactly (it does now). `"Yields": "T10Y2Y"` has no `.parquet` extension, which breaks on every OS if that entry is used. `fig.write_image` needs `kaleido` installed on the Mac too.
+
+**Files changed:** `AI_USE.md`
+
+### #46 · 2026-12-02 18:59 · 📚 Explanation
+
+**Query**
+> so what should be the "flag" ? file_name:pathlib:path
+
+**Answer**
+- Annotate with the generic class: `file_name: pathlib.Path` (or `from pathlib import Path` → `file_name: Path`). It covers both `WindowsPath` and `PosixPath`. Never annotate with `WindowsPath`.
+- To accept strings as well: `file_name: str | os.PathLike` (or `Path | str`), then normalise with `Path(file_name)` inside the function.
+- For the CONFIG constants: `PROJECT_ROOT: Final[pathlib.Path] = ...`. A hint is never enforced at runtime; it only informs readers and type checkers.
+
+**Files changed:** `AI_USE.md`
+
+### #47 · 2026-12-02 19:02 · 🐛 Debugging
+
+**Query**
+> I have circular imports. how to properly fix it ? should I do from x import y as z ? is this good practice ? (with traceback: Data_Cleaner imports `Join_Fill_Left` from Tools, and Tools imports `build` from Data_Cleaner)
+
+**Answer**
+- `import ... as` only renames; it does not break a cycle. Aliasing itself is fine practice (`import polars as pl`) but unrelated.
+- Proper fix: restructure the dependencies one way. Tools keeps only low-level helpers (`Join_Fill_Left`, `File_exist`) and imports only CONFIG/IMPORTS. `Lazy_read` (which needs `build`) moves into Data_Cleaner or a new loader module that imports both.
+- Fallback: a local import inside `Lazy_read`. It works, but it hides the design issue.
+- Other bugs found: `File_exist()` is called without its argument (TypeError); `build()` ignores `max_gap`; Data_Cleaner also does `from Support_Files.Resources.CONFIG import CLEAN_DATA_DIR`, which loads CONFIG a second time under another module name. Use `from CONFIG import ...`.
+- No code was changed. Offered to apply the fixes.
+
+**Files changed:** `AI_USE.md`
+
+### #48 · 2026-12-02 19:06 · 🐛 Debugging
+
+**Query**
+> why now unhappy with build ? (with traceback: Tools → Data_Cleaner → STANDARD_NAMES → Tools → ImportError: cannot import name 'build')
+
+**Answer**
+- New cycle: Tools imports `build` from Data_Cleaner, Data_Cleaner imports STANDARD_NAMES, and STANDARD_NAMES does `from Tools import *`. That reaches Tools again while Data_Cleaner is half-loaded, so `build` doesn't exist yet.
+- Moving `Join_Fill_Left` into Data_Cleaner did not remove the real cause: Tools still imports from Data_Cleaner.
+- Fix: STANDARD_NAMES only defines a dict, so it needs only `Final` (`from typing import Final`) and no Tools/CONFIG star imports. Move `Lazy_read` out of Tools so Tools no longer imports Data_Cleaner.
+- Rule: data/constant modules (CONFIG, STANDARD_NAMES, RATIOS) never import project modules other than IMPORTS/CONFIG; avoid `import *` from project modules.
+
+**Files changed:** `AI_USE.md`
+
+### #49 · 2026-12-02 19:10 · 🐛 Debugging
+
+**Query**
+> now I have the issue where my histogram is empty....
+
+**Answer**
+- The data is fine: `master_12.parquet` has 319 rows with `EXIT_FLAG == "BANKRUPTCY"`, 1970-06 to 2025-06, with no null dates.
+- Cause: `px.histogram(df, x="DATE", y="EXIT_FLAG")`. When `y` is given, Plotly sets `histfunc="sum"`, and summing text values gives no bars (checked: the trace has `histfunc='sum'`).
+- Fix: drop `y` (`px.histogram(df, x="DATE")` counts rows), optionally bin by year with `nbins` or a YEAR column. `.str.to_uppercase()` is also unnecessary.
+
+**Files changed:** `AI_USE.md`
+
+### #50 · 2026-12-02 19:44 · 💡 Opinion / Advice
+
+**Query**
+> (Condensed) With bankruptcies and liquidations combined, which split? Option A: time split, 1970–2000 train / 2001–2015 validation / 2016–2025 test (~55/25/20), taking features X months before the exit flag (and similarly for unflagged firms), "flattened" so calendar year no longer matters. Option B: random 55/25/20 split of companies over the whole period, same flattening. Is B look-ahead bias, in exchange for removing time effects and generalising better?
+
+**Answer**
+- Use A (out-of-time) as the main design; B is look-ahead. Flattening removes the date column, not the era: ratios, base rates and macro shocks (2001, 2008, COVID) are shared across train and test in B, and preprocessing cut-offs would use future years. B measures cross-sectional fit, not forecasting, and inflates scores.
+- Refinements for A: leave an embargo gap of h months before each boundary so labels don't use future outcomes; assign each observation to a period by its observation date; fit all preprocessing on train only; sample unflagged firm-months from the same years as the events; recalibrate for base-rate drift; walk-forward (expanding window) as a robustness check; B can be reported only as a labelled comparison.
+- Checked counts in master_12: events by period: train 175 bankruptcies + 148 liquidations, validation 35 + 166, test 109 + 83. Rows split 53/29/18. Only 35 bankruptcies in 2001–2015 (including 2008) looks suspicious: check the DLRSN coding and the EXIT_TIMING_OK filter before fixing the cut points.
+
+**Files changed:** `AI_USE.md`
+
+### #51 · 2026-12-02 19:50 · 📊 Data & Modeling
+
+**Query**
+> Yes, investigate (why only 35 bankruptcies in 2001–2015)
+
+**Answer**
+- Main cause is the source: Compustat `DLRSN = 2` (link table) has only 122 bankruptcies with deletion dates in 2001–2015, and almost none in 2003–2008 (2003: 2, 2004: 1, 2005: 1, 2006–07: 0, 2008: 4), versus 653 in 1970–2000.
+- Second cause, the timing filter: for 2001–2015 bankruptcies the median gap between last price and Compustat deletion is 19 months (25% ≤ 11), because Compustat deletes records long after the stock stops trading. 12 months keeps ~33/122, and 24 (now in CONFIG) keeps 73/122.
+- Third: `EXIT_FLAG` sits on the firm's last row, so the period by row DATE moves events earlier (e.g. 2001 deletions land in train).
+- CRSP_STOCKS has delisting reasons (`DelActionType = GDR`, `DelReasonType = BKPY`): 493 / 316 / 141 bankruptcy delistings in 70–00 / 01–15 / 16–25, with the expected peaks in 2001–02 and 2009. INSC/INSF/LP (insufficient capital, insufficient float, low price) are also distress delists.
+- Side notes: `MAX_GAP_MONTHS` is now 24 but the existing file is `master_12.parquet`. No code was changed. Offered to add CRSP-based bankruptcy labels.
+
+**Files changed:** `AI_USE.md`
+
+### #52 · 2026-12-02 20:02 · 💡 Opinion / Advice
+
+**Query**
+> so if I want to capture all the bankruptcies I could in my Add exit labels also call CRSP, decode the reason with the values that exist in the CRSP data. then do a OR, when conflict put CRSP as better and that would then add these CRSP data to the final build correct ?
+
+**Answer**
+- Yes in principle, with refinements. Build the combined events upstream (a CRSP events function plus a merge before `Exit_Events`), not inside `Add_Exit_Labels`, which should keep consuming one events row per GVKEY.
+- Steps: decode CRSP `DelActionType`/`DelReasonType` with a new dict in CONFIG (BKPY → BANKRUPTCY, MER → ACQUISITION, GEX = exchange switch, not an exit); one row per PERMNO; map to GVKEY through the link table using primary links and the link date range; aggregate share classes per GVKEY.
+- Conflict rule: CRSP wins only when it has a specific reason; if CRSP is UNAV/N/A, keep Compustat. Use the CRSP end date as the exit date when CRSP is the source. Keep a SOURCE column and report the agreement table.
+- Decide separately whether INSC/INSF/LP count as distress (liquidation group) or stay separate.
+
+**Files changed:** `AI_USE.md`
+
+### #53 · 2026-12-02 20:08 · ✨ Feature / Implementation
+
+**Query**
+> Yes, implement it (combine CRSP and Compustat delisting reasons in the exit labels)
+
+**Answer**
+- CONFIG: added the CRSP code maps (`GDR/BKPY` → BANKRUPTCY, INSC/INSF/LP, `GLI` → LIQUIDATION, `MER` → ACQUISITION; GEX ignored), the conflict-priority lists, the link filters and the severity order.
+- Data_Cleaner: new `CRSP_Delist_Events` (security → GVKEY through primary LU/LC links inside the link dates, one event per firm), `Merge_Delist_Events` and `Report_Delist_Sources`. `Exit_Events` checks the timing against either date (Compustat after the last trade, CRSP ±max_gap) and drops CRSP-only events where the firm kept trading. `build()` now saves `master_{max_gap}`.
+- Changed the conflict rule from the user's "CRSP wins" after the data showed CRSP ACQUISITION/OTHER overriding Compustat bankruptcies: distress reasons win from either source, then CRSP for specific reasons, else Compustat.
+- Rebuilt `master_24.parquet`. EXIT_FLAG bankruptcies by period (70–00 / 01–15 / 16–25): 821 / 343 / 199, up from 175 / 35 / 109. UNKNOWN fell from ~1,300 to 165. Peaks now show in 2001, 2008–09, 2020 and 2023–24.
+- Open: `master_12.parquet` is stale; INSC/INSF/LP are kept as separate labels (user decides).
+
+**Files changed:** `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/Data_Cleaner.py`, `AI_USE.md`
+
+### #54 · 2026-12-02 20:19 · 🐛 Debugging
+
+**Query**
+> plotly does not take anymore text_auto anymore as parameter despite what the doc says ? text_auto = True
+
+**Answer**
+- Plotly 7.2.0 still supports it: `text_auto` is in the signature of `px.histogram`, `px.bar` and `px.imshow` (not line/scatter).
+- The bug is in VISUALS.py: `text_auto=True` is passed to `fig.update_layout(...)` (3 places). It is a Plotly Express argument, not a layout property. Move it into `px.histogram(df, x="DATE", nbins=56, text_auto=True)`, or use `fig.update_traces(texttemplate="%{y}")` after creation.
+
+**Files changed:** `AI_USE.md`
+
+### #55 · 2026-12-02 20:22 · 📝 Documentation / Writing
+
+**Query**
+> Could you please also update the readme section ?
+
+**Answer**
+- Data: CRSP now listed as a delisting source. New "Identifying bankruptcies" subsection: strengths and weaknesses of the two sources, the PERMNO → GVKEY link rule, the conflict priority, and bankruptcy counts per period (Compustat only vs combined).
+- Pipeline diagram: added the CRSP delisting input and the merge step. Exit timing bullet rewritten for both dates (±window for CRSP, still-trading rule).
+- Repository layout: added IMPORTS, RATIOS, VISUALS; corrected the CONFIG/STANDARD_NAMES/Tools descriptions. Setup: plotly and kaleido added, plus a note on the `master_<MAX_GAP_MONTHS>.parquet` output and rebuilding.
+
+**Files changed:** `README.md`, `AI_USE.md`
