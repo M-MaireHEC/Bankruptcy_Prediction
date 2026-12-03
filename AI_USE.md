@@ -78,6 +78,34 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 53 | 2026-12-02 20:08 | ✨ Feature / Implementation | Combined CRSP + Compustat delisting events in Data_Cleaner; rebuilt master_24 |
 | 54 | 2026-12-02 20:19 | 🐛 Debugging | text_auto rejected: passed to update_layout instead of px.histogram |
 | 55 | 2026-12-02 20:22 | 📝 Documentation / Writing | README updated: CRSP + Compustat bankruptcy identification, timing rule, layout, setup |
+| 56 | 2026-12-03 10:27 | 📚 Explanation | Regex to exclude EXIT_ columns from the forward-fill |
+| 57 | 2026-12-03 10:50 | 📚 Explanation | Flag the 3rd-from-last row per firm as SURVIVED in Polars |
+| 58 | 2026-12-03 10:53 | 📊 Data & Modeling | Per-horizon sampling of exits and survivors per split for DATA_SPLIT.py |
+| 59 | 2026-12-03 11:01 | ✨ Feature / Implementation | Flag_Survivors per HORIZONS in DATA_SPLIT; Keep_Primary_Issue removes share-class duplicates |
+| 60 | 2026-12-03 11:04 | 🐛 Debugging | Flag_Survivors: removed the never-exits filter (look-ahead), back to a per-row check |
+| 61 | 2026-12-03 11:12 | 💡 Opinion / Advice | Confirmed the intended meaning of EXIT_<h>M: a single-row marker h months before the event |
+| 62 | 2026-12-03 11:17 | ♻️ Refactoring | EXIT_<h>M rewritten as a single-row marker h months before the last trading row; survivors in the same positions |
+| 63 | 2026-12-03 11:34 | 📚 Explanation | LazyFrame vs collect for new columns; bugs in the per-horizon OUTPUT loop |
+| 64 | 2026-12-03 11:43 | 📚 Explanation | Recap: which models need winsorised/transformed inputs (LR, SVM, XGBoost, NN) |
+| 65 | 2026-12-03 11:55 | 📚 Explanation | Benefit of arcsinh vs winsorising raw ratios |
+| 66 | 2026-12-03 12:09 | 🐛 Debugging | DuplicateError 'literal': lists inside select() are literals, unpack with * |
+| 67 | 2026-12-03 12:11 | 🐛 Debugging | Fixed DATA_SPLIT: unpacked lists, per-horizon marker rows, train-fitted cut-offs, asinh + flags, winsor files |
+| 68 | 2026-12-03 14:24 | 📚 Explanation | What X and y are in LogisticRegression.fit, applied to the bankruptcy split |
+| 69 | 2026-12-03 14:30 | 📊 Data & Modeling | Complete-case counts: RATIOS_PAPER keeps ~72%, full RATIOS keeps ~0% (BVPS/EPS almost all null) |
+| 70 | 2026-12-03 14:33 | 🐛 Debugging | Fixed BVPS/EPS/DPS: use CEQQ/CSHOQ, EPSPXQ, DVPSXQ; full-RATIOS complete cases 2 -> 8,613 (12M train) |
+| 71 | 2026-12-03 14:37 | 📊 Data & Modeling | CURRENT_RATIO 24% missing: financials/real estate (GICS 40/60) don't report current items; options compared |
+| 72 | 2026-12-03 14:59 | 📚 Explanation | How to tune LogisticRegression: fit on train per setting, pick on valid, test once |
+| 73 | 2026-12-03 15:03 | 📚 Explanation | What sklearn's ParameterGrid is: every combination of the listed hyperparameter values |
+| 74 | 2026-12-03 15:12 | 📚 Explanation | What make_pipeline does; the loop (not the pipeline) picks the best setting; results list keeps every score |
+| 75 | 2026-12-03 16:04 | 🐛 Debugging | LOGISTIC_REGRESSION: y_pred -> y_score, plus aliasing, array +, wrong model on test; script now runs |
+| 76 | 2026-12-03 16:18 | 💡 Opinion / Advice | Convergence: raising max_iter barely helps; use lbfgs for L2, liblinear for L1, saga only for elastic-net |
+| 77 | 2026-12-03 16:42 | 📚 Explanation | Which sklearn solvers support which penalty (liblinear does L1 too); other libraries (statsmodels, glum) |
+| 78 | 2026-12-03 16:47 | ✨ Feature / Implementation | Solver per penalty in LOGISTIC_REGRESSION.py; ROC and precision-recall curve functions in VISUALS.py |
+| 79 | 2026-12-03 17:02 | 📚 Explanation | How the solver choice and the ROC / PR curves were built and made to work |
+| 80 | 2026-12-03 18:30 | 🐛 Debugging | Fixed the class-balance stats in Prep_Data (DATA_SPLIT.py) |
+| 81 | 2026-12-03 18:38 | 🐛 Debugging | Fixed the ROC_Curve unpacking error: curves now returned under a CURVES key in LOGISTIC_REGRESSION.py |
+| 82 | 2026-12-03 18:45 | 🐛 Debugging | Fixed the saga ConvergenceWarnings: elastic-net fits now use an exact L-BFGS-B estimator (ElasticNet_Logit) |
+| 83 | 2026-12-03 19:08 | 📝 Documentation / Writing | Mermaid flowchart of LOGISTIC_REGRESSION.py (LOGISTIC_REGRESSION_FLOW.md) |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -781,3 +809,360 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Repository layout: added IMPORTS, RATIOS, VISUALS; corrected the CONFIG/STANDARD_NAMES/Tools descriptions. Setup: plotly and kaleido added, plus a note on the `master_<MAX_GAP_MONTHS>.parquet` output and rebuilding.
 
 **Files changed:** `README.md`, `AI_USE.md`
+
+### #56 · 2026-12-03 10:27 · 📚 Explanation
+
+**Query**
+> i want to exclude also the EXIT_ M to be forward filled. what would be the regex expression to add to line 231 because I cannot pass a list
+
+**Answer**
+- `pl.all().exclude("GVKEY", "^EXIT_.*$")`: Polars treats a name starting with `^` and ending with `$` as a regex. Tested: EXIT_3M and EXIT_FLAG stay null while the other columns are filled. Alternative: `cs.exclude("GVKEY", cs.starts_with("EXIT_"))` with `polars.selectors`.
+- `exclude` takes several names as separate arguments (and also a list).
+- At line 231 the EXIT_ columns don't exist yet: `Add_Exit_Labels` runs afterwards (line 238), so they are already never forward-filled. The exclusion is a safeguard only.
+
+**Files changed:** `AI_USE.md`
+
+### #57 · 2026-12-03 10:50 · 📚 Explanation
+
+**Query**
+> how can I go back per column and safely flag with a value ? `train_df_no_exit.with_columns(pl.when(pl.col("GVKEY").len()>= 3).then(pl.col("EXIT_FLAG")[-3] = "SURVIVED"))`
+
+**Answer**
+- Polars has no indexed assignment. Compute the row position within each firm and compare: `n = pl.len().over("GVKEY")`, `idx = pl.int_range(pl.len()).over("GVKEY")`, then `pl.when((n >= 3) & (idx == n - 3)).then(pl.lit("SURVIVED")).otherwise(pl.col("EXIT_FLAG")).alias("EXIT_FLAG")`. Tested.
+- Sort by GVKEY, DATE first. A date-based alternative (last DATE − 3 months) is safer when months are missing.
+- Caution: only firms still trading at the end of the sample (or the split) are true survivors. Firms whose data simply stops have unknown outcomes.
+
+**Files changed:** `AI_USE.md`
+
+### #58 · 2026-12-03 10:53 · 📊 Data & Modeling
+
+**Query**
+> The idea would be to flag surviving companies within the time frame to then join all valid companies. Check the DATA split file. As we have multiple horizons the 3 would need to be iterative according to HORIZONS
+
+**Answer**
+- Proposed `Sample_Horizon(df, h, start, end)`, looped over splits × HORIZONS. Within a period it keeps only rows whose h-month window ends inside the period (no label from the next period). Exit firms get their first row with a known `EXIT_{h}M` (about h months before the exit; UNKNOWN excluded). Survivors are firms without an exit row: their last row from which they are still observed h months later, flagged SURVIVED. Output is one row per firm with HORIZON, OUTCOME and DISTRESS (bankruptcy/liquidation = 1).
+- Tested on master_12: TRAIN h=12 → 20,020 firms, 1,398 distress; VALID 8,938 / 331; TEST 8,645 / 316.
+- Found: 267 firms (11,451 firm-months) have duplicate GVKEY-DATE rows, one per share class (SECURITY_ID). Deduplicate in Data_Cleaner (keep the primary issue).
+- Bugs in DATA_SPLIT.py: GVKEY is not selected; line 24 filters `df` instead of `train_df`. Open decision: acquisitions/other exits as 0 or excluded.
+- Code given in chat. DATA_SPLIT.py was not edited.
+
+**Files changed:** `AI_USE.md`
+
+### #59 · 2026-12-03 11:01 · ✨ Feature / Implementation
+
+**Query**
+> (Two replies) 1) "One row per firm per horizon" is not what I wanted: I do the split myself (train_df_no_exit). I want a function that takes the dataframe and outputs it with EXIT_FLAG populated according to HORIZONS. 2) Fix the share-class duplicates as a function.
+
+**Answer**
+- Data_Cleaner: new `Keep_Primary_Issue` (keeps the firm's primary US issue from the link table, else the priced class with the lowest SECURITY_ID), applied to the monthly returns before the join. Rebuilt master_12: 0 duplicate GVKEY-DATE rows (was 11,451).
+- DATA_SPLIT: new `Flag_Survivors(df, horizons)`. For each h, the row h months before the firm's last date in df (by date; latest earlier row if that month is missing) gets "SURVIVED" in EXIT_<h>M and EXIT_FLAG. Only firms with no exit label on any row are flagged.
+- Testing found two bugs, both fixed: a no_exit frame still holds the earlier rows of firms that exit later, and flags written for h=3 changed the "never exits" check for later horizons. So the function now runs on the whole period frame and computes the check once. Split_Data now flags each period, then takes exits (flag ≠ SURVIVED) and survivors (flag = SURVIVED). Also fixed line 24 (`df` → `train_df`).
+- Train test: 5,362 surviving firms; flags per horizon 5,362 (3M) to 4,788 (24M); 0 overlap with exiting firms.
+
+**Files changed:** `Support_Files/Resources/Data_Cleaner.py`, `Support_Files/Resources/DATA_SPLIT.py`, `AI_USE.md`
+
+### #60 · 2026-12-03 11:04 · 🐛 Debugging
+
+**Query**
+> (Reply to the "limit SURVIVED to firms with no exit anywhere in the period" change) No this is wanted. A company could exit later, you are introducing look-ahead biais with this
+
+**Answer**
+- Agreed. Conditioning survivors on no later exit uses information from after the h-month window. Removed the firm-level filter. A row is flagged SURVIVED for h when it is the row h months before the firm's last date in df and its own EXIT_<h>M is empty. Each horizon reads and writes only its own column, so there is no cascade.
+- Train test: 20,145 firms flagged at 3M down to 17,203 at 24M; all 14,036 exit rows untouched. Firm 1015 (bankrupt 1986-10) is a 3M survivor at 1986-06 and a 12M survivor at 1985-09, as intended.
+- Note: EXIT_FLAG = SURVIVED only means "survivor for at least one horizon". A row can be a 3M survivor and a 12M bankruptcy, so per-horizon models must use EXIT_<h>M as the target.
+
+**Files changed:** `Support_Files/Resources/DATA_SPLIT.py`, `AI_USE.md`
+
+### #61 · 2026-12-03 11:12 · 💡 Opinion / Advice
+
+**Query**
+> Ok I had misunderstood what was the purpose of EXIT_M . I wanted this to be the flag to take the data from . EX: I want the data 3M prior the event. So in 3 months it is bankrupt I put EXIT_3M as bankrupt at that date and then I can use this flag to take the ratios etc. It was a positional helper telling what data to take. what you made is totally something else. Is my idea clear. first confirm you understood with an example
+
+**Answer**
+- Restated the idea: EXIT_<h>M is a single-row marker. It holds the reason only on the row h months before the event (latest earlier row if that month is missing) and is empty elsewhere. Survivors get SURVIVED on the row h months before their last date in the period. Selecting `EXIT_<h>M` not null then gives the feature rows for horizon h.
+- Example with firm 1015 (EXIT_FLAG row 1986-09-30, quarterly rows): EXIT_3M at 1986-06-30, EXIT_6M at 1986-03-31, EXIT_12M at 1985-09-30, EXIT_24M at 1984-09-30.
+- Asked before implementing: is the event the EXIT_FLAG row (last trading row) or the exit date (first month without trading)?
+- No code changed.
+
+**Files changed:** `AI_USE.md`
+
+### #62 · 2026-12-03 11:17 · ♻️ Refactoring
+
+**Query**
+> (Reply to the event-date question) according to last trading news. and you can change in the code
+
+**Answer**
+- Event = the last trading row (the EXIT_FLAG row). New `Row_H_Before(h, ref)` in Data_Cleaner: the row h months before ref, or the latest earlier row within `MARKER_TOLERANCE_M` = 3 months (new CONFIG constant). `Add_Exit_Labels` now puts the reason (or UNKNOWN) in EXIT_<h>M on that one row only; EXIT_FLAG and EXIT_LAG_M are unchanged.
+- `Flag_Survivors` (DATA_SPLIT), per period: clears the markers of firms whose EXIT_FLAG row is not in the period (exit happens later). Firms whose last row is not an exit get EXIT_FLAG = SURVIVED on that row and EXIT_<h>M = SURVIVED h months before it.
+- Rebuilt master_12 and checked: at most 1 marker per firm per horizon. Firm 1015 matches the agreed example. A firm bankrupt in 2006 is a survivor in TRAIN. TRAIN EXIT_12M: 877 bankruptcy, 454 liquidation, 5,870 survived, 7,809 acquisition, 3,426 other.
+- README "Prediction horizons" bullet updated.
+
+**Files changed:** `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/Data_Cleaner.py`, `Support_Files/Resources/DATA_SPLIT.py`, `README.md`, `AI_USE.md`
+
+### #63 · 2026-12-03 11:34 · 📚 Explanation
+
+**Query**
+> should I collect or am I allowed to make operations to create new columns ? (with code filtering EXIT_FLAG != "OTHER", `.collect()`, then a loop over HORIZONS adding OUTPUT)
+
+**Answer**
+- `with_columns`, `filter`, `select` and `when/then` all work on a LazyFrame; collect once at the end. Each `.collect()` on a lazy frame re-reads the parquet and reruns `Flag_Survivors`, so collect the period frame once and loop over horizons on the DataFrame.
+- Bugs: (1) filtering on EXIT_FLAG keeps the event rows, but the markers sit on other rows, so OUTPUT would be all 0. Filter on `EXIT_{h}M`. (2) The loop starts from `train_df` and overwrites the same variable and the OUTPUT column on every iteration, so only the last horizon survives. (3) The `select` keeps only OUTPUT (the ratios are lost) and renames it `_HAS_EVENT`. (4) UNKNOWN should also be excluded.
+- Suggested `Model_Data(df, h)`, returning GVKEY, DATE, ratios and OUTPUT for one horizon, built into a dict `{h: DataFrame}`.
+
+**Files changed:** `AI_USE.md`
+
+### #64 · 2026-12-03 11:43 · 📚 Explanation
+
+**Query**
+> could you please repeat what models do need winsorized data and which one do not need winsorized data ? We are doing logistic regr, SVM, XGBoost, Neural Net
+
+**Answer**
+- Repeated the advice from #41–42, adding SVM. XGBoost: raw ratios, no winsorising or scaling (trees split on order; extremes don't distort them).
+- Logistic regression, SVM and neural network are sensitive to extremes and scale: use asinh (or a quantile transform), then standardise, plus tail flags (p1/p99) and missing-value flags. SVM is the most sensitive (distance-based kernel), so it needs standardising even after asinh.
+- Fit every cut-off and scaler on the training years only. Winsorising 1/99 only as a robustness check or for comparison with papers that winsorise.
+
+**Files changed:** `AI_USE.md`
+
+### #65 · 2026-12-03 11:55 · 📚 Explanation
+
+**Query**
+> what is the benefit of arcsinh() ? why not winsorizing the raw ratios ?
+
+**Answer**
+- asinh is near-linear around 0 and log-like in the tails (asinh(1000) ≈ 7.6). It handles negatives and zero, is monotone and invertible, and has no parameters to fit (no cut-off choice, no leakage risk).
+- Winsorising sets every value beyond the cap to the cap, which loses the ordering exactly where distress shows up. It needs an arbitrary, training-fitted cut-off and creates point masses at the caps. Its advantage is that it keeps the original units, so coefficients are easier to interpret.
+- Caveat: asinh barely changes ratios already in about [-1, 1] (ROA, margins). It mainly helps the heavy-tailed ones (current ratio, turnovers, per-share values); `asinh(x/s)` with a training-fitted scale s is an option. Tail flags plus asinh keep both the order and the "extreme" signal.
+
+**Files changed:** `AI_USE.md`
+
+### #66 · 2026-12-03 12:09 · 🐛 Debugging
+
+**Query**
+> (Traceback: DuplicateError "projections contained duplicate output name 'literal'" at `final_train.select(f"EXIT_{HORIZON}M", RATIOS, "OUTPUT").collect()`) unhappy because of the list correct ? need to pl.lit it ?
+
+**Answer**
+- Yes, the lists cause it, but the fix is the opposite of pl.lit. In `select("a", LIST, ...)` Polars reads a list mixed with other arguments as a literal value (a column named "literal"). Two lists give two "literal" columns. Confirmed with a minimal example; the first failure is line 43 `select("DATE", RATIOS, EXIT_FLAGS, ...)`. Fix: unpack, `select("DATE", *RATIOS, *EXIT_FLAGS, "EXIT_FLAG", "GVKEY")`, and the same on lines 65/77/89.
+- Other problems found: (1) the exit filters on EXIT_FLAG keep the event rows, but the markers are on other rows, so the per-horizon frames would be empty; filter on `EXIT_{h}M` only. (2) The test block filters/selects on EXIT_FLAG instead of `EXIT_{h}M`. (3) `Winsorize_Cols` uses `df.col(c)` (invalid) and fits its quantiles on each set separately; valid/test must use training cut-offs. (4) The asinh-then-winsorise combination contradicts the agreed plan (asinh + flags, winsorise only as a robustness check). (5) Stray `import plistlib`; `from Support_Files.Resources.CONFIG` double import.
+- No code changed.
+
+**Files changed:** `AI_USE.md`
+
+### #67 · 2026-12-03 12:11 · 🐛 Debugging
+
+**Query**
+> Yes, fix them
+
+**Answer**
+- DATA_SPLIT.py: removed `import plistlib` and the `Support_Files.Resources.CONFIG` import; unpacked lists in `select`; each period is collected once after `Flag_Survivors`.
+- New `Model_Data(df, h)` (marker rows of EXIT_<h>M, OTHER/UNKNOWN excluded, OUTPUT = reason in DELIST_KEEP), `Fit_Cutoffs` (p1/p99 on train only), `Winsorize_Cols(df, cutoffs)`, `ARC_SINH`, `Add_Flags` (_LOW/_HIGH/_MISSING) and `Write_Horizon`.
+- Outputs per horizon and split: XGBoost raw; LR/SVM/NN asinh + flags; plus `_winsor` files (raw clipped at training cut-offs) for the robustness check. Standardising and null filling are left to the model code.
+- Ran it: 72 files written. 12M: train 15,471 rows / 1,331 positive, valid 7,720 / 329, test 7,729 / 302. Flag rates rise out of sample (ROA_LOW 0.9% train → 3.6% test), as expected with fixed training cut-offs.
+
+**Files changed:** `Support_Files/Resources/DATA_SPLIT.py`, `AI_USE.md`
+
+### #68 · 2026-12-03 14:24 · 📚 Explanation
+
+**Query**
+> I am looking at the Logistic regression example of sklearn and I question what I pass as X and as Y. I have split them but not sure I understood how the fit works : (pasted the sklearn iris example: `fit(X, y)`, `predict`, `predict_proba`, `score`)
+
+**Answer**
+- X = feature matrix (n_samples × n_features: one row per firm-observation, one column per ratio); y = 1-D label vector (OUTPUT, 0/1). `fit` estimates one coefficient per column plus an intercept by minimising log-loss with an L2 penalty (C=1 by default); `predict_proba` returns sigmoid(b0 + b·x), `predict` thresholds at 0.5, `score` is accuracy.
+- The iris example fits and scores on the same data (in-sample); in this project fit on train only, tune on valid, evaluate test once.
+- Notes on LOGISTIC_REGRESSION.py: pass y as a Series (`train_df["OUTPUT"]`), not a 1-column frame; typo `test_df_paper_x, test_df_paper_x` (second should be `_y`); nulls in the ratios must be imputed (fit on train) or fit fails; standardise (fit on train); the _LOW/_HIGH/_MISSING flags are not in X yet; ~9% positives, so accuracy is misleading: use predict_proba with ROC-AUC / PR-AUC, consider `class_weight="balanced"`.
+- No code changed.
+
+**Files changed:** `AI_USE.md`
+
+### #69 · 2026-12-03 14:30 · 📊 Data & Modeling
+
+**Query**
+> how many firms remain in each if I require that all the fields are full for RATIOS and RATIOS_PAPER ?
+
+**Answer**
+- Counted rows with no null in the ratio list, per split and horizon, from the LOGISTIC split files (one row per firm and period).
+- RATIOS_PAPER (ROA, CURRENT_RATIO, SOLVENCY_RATIO) keeps about 72% of rows. At 12M: train 11,139 of 15,471 (985 positive), valid 5,466 of 7,720 (225), test 5,838 of 7,729 (227).
+- Full RATIOS keeps almost nothing: train 2 rows (0 positive), valid about 107–126, test about 102–123 across horizons. The cause is null shares in 12M train: EPS 99.4%, BVPS 94.1%, DPS 51.1%. This looks like a data or construction problem in those ratios.
+- Without BVPS/EPS/DPS (7 ratios), 12M keeps train 8,625 (778 positive), valid 3,913 (135), test 3,585 (122).
+- No code changed.
+
+**Files changed:** `AI_USE.md`
+
+### #70 · 2026-12-03 14:33 · 🐛 Debugging
+
+**Query**
+> I believe I have EPS already computed in my data. Let's find a fix first for the ratios.
+
+**Answer**
+- Causes of the nulls in master data: EPS used PREFERRED_DIVIDENDS_YTD (99.2% null). BVPS used TOTAL_EQUITY (66.9%) and SHARES_OUTSTANDING_M (46.1%, a monthly field from the returns join). DPS used the same monthly share count.
+- Fix in RATIOS.py: BVPS = COMMON_EQUITY / SHARES_OUTSTANDING_Q (CEQQ/CSHOQ). EPS = EPS_BASIC_EXCL_EXTRA_Q (EPSPXQ, already in the data). DPS = DIVIDEND_PER_SHARE_EX_Q (DVPSXQ, quarterly; replaces the year-to-date cash dividends).
+- Rebuilt master_*.parquet and the split files. Null share at 12M train: BVPS 94.1% -> 6.4%, EPS 99.4% -> 5.6%, DPS 51.1% -> 0.0%.
+- Rows with all 10 RATIOS filled at 12M: train 2 -> 8,613 (776 positive), valid 3,913 (135), test 3,584 (122). The fields that now limit it most are INVENTORY_TURNOVER (32%) and CURRENT_RATIO (24%).
+- Checked: the data is quarterly, so the shift(1) averages in ROA/ROE/turnover use the previous quarter (correct).
+
+**Files changed:** `Support_Files/Resources/RATIOS.py`, `AI_USE.md` (plus regenerated master and split parquet files)
+
+### #71 · 2026-12-03 14:37 · 📊 Data & Modeling
+
+**Query**
+> > CURRENT_RATIO (24%). this is an issue. any possible fix ?
+
+**Answer**
+- Cause: in 24% of rows both CURRENT_ASSETS (ACTQ) and CURRENT_LIABILITIES (LCTQ) are missing. It is almost all by sector: missing in 84.5% of Financials rows (GICS 40), 64% of Real Estate (60), 18% of Utilities (55), but only 2–8% elsewhere. These firms don't split current and non-current items. Rows with no sector code are 72% missing, but many of them have no fundamentals at all (866 of 2,023 12M train rows have no ASSETS).
+- Tested on the 12M model rows. Dropping GICS 40/60 cuts missing to 9.1% train / 12.9% valid / 9.1% test, and loses 2,941 train rows (179 positive). Rebuilding CA/CL from components (cash+ST inv, receivables, inventory, other CA; AP, other CL, debt due in 1 year) only goes from 9.1% to 8.0% outside financials. Complete-case counts barely move (8,613 -> 8,495 -> 8,568), because INVENTORY_TURNOVER is missing for the same firms.
+- Recommendation: drop Financials and Real Estate (standard in the bankruptcy literature); for the rest, keep the _MISSING flag and impute (fit on train); skip the component rebuild. Waiting for the user's decision; no code changed.
+
+**Files changed:** `AI_USE.md`
+
+### #72 · 2026-12-03 14:59 · 📚 Explanation
+
+**Query**
+> (Pasted rows and positives per train/valid/test: all rows, complete RATIOS_PAPER, complete RATIOS, with the share lost; complete RATIOS loses ~40–57%.) I will keep it like this by dropping non full rows. My question now is what do I do with my CLF now. I fit it on train. now what do I do with validation and same for test ? how do I make it that it tunes the hyperparameters on validation ? Should I make it fit on train with many different hyperparameters =example different solver, with whithout regularization etc and then use the coeff for valid to keep best one to then apply best on test ? (condensed)
+
+**Answer**
+- Yes, that's the procedure: for each hyperparameter setting, fit a Pipeline (StandardScaler + LogisticRegression) on train, predict_proba on valid, score it (PR-AUC / ROC-AUC, not accuracy). Keep the best setting, optionally refit it on train+valid, and evaluate on test once.
+- The coefficients always come from train; valid only chooses the setting.
+- Settings that matter: C, the l1/l2 mix (l1_ratio; sklearn 1.9.1 deprecates `penalty`, so no penalty = C=np.inf) and class_weight. The feature set (RATIOS vs RATIOS_PAPER) is chosen the same way. The solver is not a real hyperparameter (convex problem, same solution when it converges), so pick one that supports the penalty (saga for l1/elastic-net).
+- Caveats: the positive rate drops from 9% (train) to 3–4% (valid/test), so probabilities and any threshold need care while AUCs are unaffected; dropping incomplete rows loses more positives than negatives in valid/test (e.g. 59% of valid positives).
+- Gave a ParameterGrid loop sketch; no code changed.
+
+**Files changed:** `AI_USE.md`
+
+### #73 · 2026-12-03 15:03 · 📚 Explanation
+
+**Query**
+> what is parameter Grid ?
+
+**Answer**
+- `sklearn.model_selection.ParameterGrid` takes a dict of lists of hyperparameter values and yields one dict per combination (the Cartesian product). Each dict is passed to the model with `**p`.
+- In the earlier sketch: 7 C values x 3 l1_ratio x 2 class_weight = 42 combinations (the C=inf cases with l1_ratio > 0 are skipped, so 38 fits).
+- It only lists the combinations; the fitting and scoring are the loop's job. GridSearchCV does the same with cross-validation built in, but it would mix in the time order, so the plain loop with the fixed valid set fits this project better.
+
+**Files changed:** `AI_USE.md`
+
+### #74 · 2026-12-03 15:12 · 📚 Explanation
+
+**Query**
+> explain more in details what make pipeline does etc. does it auto select after the best model with best hyperparameters for me ? do I have also the result per hyperparameter change ?
+
+**Answer**
+- `make_pipeline(StandardScaler(), LogisticRegression(...))` chains the steps into one model: `fit` fits the scaler on train, transforms train, then fits the regression; `predict_proba` reuses the train mean/std on new data. This prevents leakage from valid/test into the scaling.
+- The pipeline does not choose anything. The loop does: `max(results, key=...)` picks the setting with the best valid PR-AUC. GridSearchCV would choose automatically, but with CV folds.
+- Every setting's score is kept in `results`; suggested storing each as a dict and turning it into a Polars DataFrame (sort, save to CSV/parquet, compare). Showed how to read coefficients via `named_steps`.
+
+**Files changed:** `AI_USE.md`
+
+### #75 · 2026-12-03 16:04 · 🐛 Debugging
+
+**Query**
+> (Traceback: TypeError "missing a required argument: 'y_score'" at `average_precision_score(y_true=valid_df_paper_y, y_pred=proba_paper)` in AUTO_LOGISTIC_REGRESSION, LOGISTIC_REGRESSION.py line 69)
+
+**Answer**
+- Cause: average_precision_score and roc_auc_score take `y_score`, not `y_pred`. Renamed it in every call.
+- Also fixed bugs that would have crashed or given wrong results next:
+  - `roc_auc_score()` had no arguments.
+  - `final_*_train_test = final_*_train` made the train+valid fit overwrite the train-only model; now uses `clone`.
+  - `train_x + valid_x` added the arrays value by value; now `np.vstack` / `np.concatenate`.
+  - The FULL test predictions used the paper model (3 vs 10 columns).
+  - Typo key "PRECISISION"; unused `dropwhile` import.
+- Ran it (3M). Test PR-AUC / ROC-AUC: paper 0.084 / 0.718 (best C=0.001, L2); full 0.193 / 0.836 (best C=0.01, L1). Train+valid refit is almost identical.
+- Open point: 62 fits hit max_iter=5000 with saga (ConvergenceWarning).
+
+**Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `AI_USE.md`
+
+### #76 · 2026-12-03 16:18 · 💡 Opinion / Advice
+
+**Query**
+> and to fix it I should increase the iter max ?
+
+**Answer**
+- All 62 non-converged fits are the full RATIOS set with class_weight="balanced"; the paper set always converges. saga converges very slowly here: the balanced weights and long tails (up to 23 std after scaling) force small steps.
+- Raising max_iter barely helps: 5,000 -> 50,000 iterations takes 10x longer (about 4s -> 43s per fit) and is still not converged; even 200,000 (214s) is not.
+- Better: pick the solver per penalty. l1_ratio=0 (L2/none) -> lbfgs converges in 13 iterations and matches the saga result. l1_ratio=1 (L1) -> liblinear (intercept_scaling=100) converges in 17 iterations and matches saga at 200k. Only elastic-net (0<l1_ratio<1) needs saga; give it a high max_iter or keep fewer l1_ratio values.
+- Effect: unconverged balanced fits score slightly lower on valid (PR-AUC 0.2075 vs 0.2096), so they may have biased the choice towards class_weight=None. Offered to implement; no code changed.
+
+**Files changed:** `AI_USE.md`
+
+### #77 · 2026-12-03 16:42 · 📚 Explanation
+
+**Query**
+> how does it work then because from what I understood only Saga allowed for l1 reg. please explain how it would then work . also would another library be more efficient ?
+
+**Answer**
+- Solver support: lbfgs / newton-cg / newton-cholesky / sag handle L2 or none only. liblinear handles L1 and L2 (not elastic-net, not none). saga handles everything. So saga is only required for elastic-net, not for L1.
+- Why liblinear is fast for L1: coordinate descent on a small, dense problem (8k rows x 10 cols). Caveat: it penalises the intercept, hence intercept_scaling=100. Gave a small `Solver_For(g)` helper that picks the solver per grid point.
+- Other libraries: no need for speed here, because the slowness is saga on this data, not sklearn. statsmodels Logit is worth it for the unpenalised model (standard errors, p-values, like the paper). glum is a fast elastic-net GLM option if elastic-net is kept.
+
+**Files changed:** `AI_USE.md`
+
+### #78 · 2026-12-03 16:47 · ✨ Feature / Implementation
+
+**Query**
+> (Pasted an ROC curve image from a paper: TPR vs FPR, legend "SVM AUC = 0.888".) you can add it. I also question how can I do these graphs : https://www.econstor.eu/handle/10419/258759
+
+**Answer**
+- LOGISTIC_REGRESSION.py: added `Solver_For(g)` (lbfgs for L2/none, liblinear with intercept_scaling=100 for L1, saga for elastic-net) and `Logit_Pipeline(g)`; every pipeline now uses them. The function now returns test labels and probabilities, and `__main__` draws the curves.
+- VISUALS.py: added `ROC_Curve` and `PR_Curve` (plotly, one line per model, AUC / AP in the legend, random-guess reference, threshold on hover), saved as SVG/PNG/HTML. Fixed the `Support_Files.Resources.CONFIG` import. IMPORTS.py: added `plotly.graph_objects as go`.
+- The econstor page could not be read (anti-bot check), so the graphs follow the pasted ROC image.
+- Ran it (3M): ROC AUC 0.718 paper / 0.836 all ratios; AP 0.084 / 0.193. Non-converged fits went from 62 to 50, all elastic-net (saga): 0 of 32 lbfgs fits and 0 of 28 liblinear fits fail. Best settings unchanged.
+
+**Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `Support_Files/Resources/VISUALS.py`, `Support_Files/Resources/IMPORTS.py`, `AI_USE.md` (plus new figures in `Support_Files/Results/Visualizations`)
+
+### #79 · 2026-12-03 17:02 · 📚 Explanation
+
+**Query**
+> once done explain how you did and how you did make work
+
+**Answer**
+- Explained the steps: diagnosed which fits failed (all full-set + balanced with saga), timed the alternatives, then implemented the solver choice, the plotting functions, ran the script and inspected the PNGs (moved the PR legend to the top right where it no longer hid the curves).
+- Explained how `roc_curve` / `precision_recall_curve` produce the points (one point per threshold on the predicted probability) and how the plotly figure is built and saved.
+
+**Files changed:** `AI_USE.md`
+
+### #80 · 2026-12-03 18:30 · 🐛 Debugging
+
+**Query**
+> please fix the issue here : [pasted the `Prep_Data` function from DATA_SPLIT.py, condensed]
+
+**Answer**
+- `.values_count()` does not exist on NumPy arrays (AttributeError); `//` floor division would also have made every bankrupt share 0.
+- The "full" stats block duplicated the first one, and the prints said "Total companies" while printing the bankrupt values.
+- Replaced the stats block with one loop that prints, for FULL and PAPER × train/valid/test: rows, bankrupt rows (`OUTPUT == 1`) and the bankrupt share as a percentage. Return value unchanged.
+
+**Files changed:** `Support_Files/Resources/DATA_SPLIT.py`, `AI_USE.md`
+
+### #81 · 2026-12-03 18:38 · 🐛 Debugging
+
+**Query**
+> [Pasted the run output of LOGISTIC_REGRESSION.py, condensed: the new stats lines, ~50 sklearn ConvergenceWarnings from `_sag.py`, then `ValueError: too many values to unpack (expected 2, got 4)` in `ROC_Curve` (VISUALS.py line 68)]
+
+**Answer**
+- Cause: `AUTO_LOGISTIC_REGRESSION` returned `"RESULTS"` and `"STATS"` in the same dict as the two curves; `ROC_Curve` / `PR_Curve` loop over every entry and tried to unpack `"RESULTS"` (4 keys) as `(y, proba)`.
+- Fix: the curves now sit under a `"CURVES"` key and the `__main__` block and `LOGISTIC_HANDLER` pass `output["CURVES"]`.
+- Also fixed `LOGISTIC_HANDLER` calling `AUTO_LOGISTIC_REGRESSION(Horizon=...)` while the parameter is `horizon` (would raise TypeError).
+- Ran the script: exits 0. The ConvergenceWarnings come from saga (elastic-net grid points) hitting `MAX_ITER_LOGISTIC`; left unchanged, open point.
+
+**Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `AI_USE.md`
+
+### #82 · 2026-12-03 18:45 · 🐛 Debugging
+
+**Query**
+> Yes, fix them
+
+**Answer**
+- Diagnosis: all 50 non-converged fits were elastic-net (saga) on the full-ratio set with `class_weight="balanced"`; the balanced weights shrink saga's step size. `tol=1e-3` did not help (49 still failed). Against an exact SciPy solution, the 5000-iteration saga coefficients were up to ~0.1 off (max |coef| 0.69) and validation AP was lower, so it could affect the grid choice.
+- Fix: added `ElasticNet_Logit` (sklearn-compatible estimator) to LOGISTIC_REGRESSION.py: same objective as sklearn, solved with L-BFGS-B using w = u − v, u, v ≥ 0 to make the L1 term smooth. `Logit_Pipeline` uses it for 0 < l1_ratio < 1; lbfgs / liblinear unchanged. New imports in IMPORTS.py.
+- Checked: matches sklearn lbfgs (l1_ratio = 0) and converged saga (paper set) to ≤ 5e-7; all 252 elastic-net fits converge in 4 s (saga: ~257 s). Full script: 0 warnings, 16 s. Best settings and test scores unchanged (ROC 0.718 / 0.836, AP 0.084 / 0.193).
+
+**Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `Support_Files/Resources/IMPORTS.py`, `AI_USE.md`
+
+### #83 · 2026-12-03 19:08 · 📝 Documentation / Writing
+
+**Query**
+> can you please do a mermaid flowchart of how it works ?
+
+**Answer**
+- Wrote a Mermaid flowchart of the logistic regression pipeline: horizon loop in `LOGISTIC_HANDLER` → `Load_Data_Split` → `Prep_Data` (PAPER / FULL sets, stats) → grid search on validation AP (156 of 176 points; C = inf with l1_ratio > 0 skipped) → refit best g on train and on train + valid → test AP / ROC AUC → ROC and PR curves.
+- Separate block for the solver choice inside `Logit_Pipeline`: lbfgs (L2), liblinear (L1), `ElasticNet_Logit` with L-BFGS-B (elastic-net).
+- Short notes under the chart. Noted that `LOGISTIC_HANDLER` builds `result` but does not return it.
+
+**Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION_FLOW.md`, `AI_USE.md`

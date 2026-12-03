@@ -1,4 +1,6 @@
 #Config file for all sharable variables
+from sklearn.model_selection import ParameterGrid
+
 from IMPORTS import *
 
 #File paths
@@ -14,19 +16,65 @@ VISUALIZATIONS:Final = RESULTS/ "Visualizations"
 HTML_DIR = VISUALIZATIONS / "HTML"
 SVG_DIR = VISUALIZATIONS / "SVG"
 PNG_DIR = VISUALIZATIONS / "PNG"
+SPLIT_DATA_DIR:Final = DATA_DIR / "Split Data"
+LOGISTIC_REGRESSION_DIR:Final = SPLIT_DATA_DIR / "Logistic Regression"
+SVM_DIR:Final = SPLIT_DATA_DIR / "SVM"
+XGBOOST_DIR:Final = SPLIT_DATA_DIR / "XGBoost"
+NEURAL_NET_DIR:Final = SPLIT_DATA_DIR / "Neural Network"
 
 #Lag before the monthly data is available
 LAG_MONTH:Final = 3
 
+#DATES
+TRAIN_START:Final = pl.date(year=1970,month=1,day=1)
+TRAIN_END:Final = pl.date(year=2005,month=12,day=31)
+
+VALID_START:Final = pl.date(year=2006,month=1,day=1)
+VALID_END:Final = pl.date(year=2015,month=12,day=31)
+
+TEST_START:Final = pl.date(year=2016,month=1,day=1)
+TEST_END:Final = pl.date(year=2025,month=12,day=31)
+
 #Join list
 JOIN_LIST:Final = ["GVKEY","DATE"]
 
+MODEL_PATH:Final ={
+    "SVM":SVM_DIR,
+    "LOGISTIC":LOGISTIC_REGRESSION_DIR,
+    "NEURAL":NEURAL_NET_DIR,
+    "XGBOOST":XGBOOST_DIR
+
+}
+
+#SEED
+SEED:Final = 0
+
 #Prediction horizons (months) for the exit labels EXIT_<h>M
 HORIZONS:Final = [3, 6, 9,12, 15, 18, 21, 24]
+EXIT_FLAGS:Final = [f"EXIT_{HORIZON}M" for HORIZON in HORIZONS]
+#EXIT_<h>M marks the row h months before the event; if that month has no row, the latest earlier row is used, at most this many months earlier
+MARKER_TOLERANCE_M:Final = 3
 #Max months between the last trade and the deletion date to trust the exit timing
 MAX_GAP_MONTHS:Final = 12
 
-file_paths = [PROJECT_ROOT, SUPPORT_FILES, DATA_DIR, CLEAN_DATA_DIR,RAW_DATA_DIR, RESOURCES_DIR, PARQUET_DIR,RESULTS,VISUALIZATIONS,HTML_DIR,SVG_DIR,PNG_DIR]
+file_paths = [PROJECT_ROOT,
+              SUPPORT_FILES,
+              DATA_DIR,
+              CLEAN_DATA_DIR,
+              RAW_DATA_DIR,
+              RESOURCES_DIR,
+              PARQUET_DIR,
+              RESULTS,
+              VISUALIZATIONS,
+              HTML_DIR,
+              SVG_DIR,
+              PNG_DIR,
+              SPLIT_DATA_DIR,
+              LOGISTIC_REGRESSION_DIR,
+              SVM_DIR,
+              XGBOOST_DIR,
+              NEURAL_NET_DIR,
+              ]
 #ensure the Data path is reachable in any case
 def dir_make():
     for path in file_paths:
@@ -86,6 +134,8 @@ DELIST_CODES:Final = {
     10: "OTHER",
 }
 
+DELIST_KEEP:Final = ["BANKRUPTCY", "LIQUIDATION"]
+
 #CRSP (CIZ format) delisting codes, keyed "DelActionType/DelReasonType"
 #GDR = dropped by the exchange, GLI = liquidation, MER = merger | GEX (moved exchange) is not an exit, so it is left out
 CRSP_DELIST_CODES:Final = {
@@ -116,3 +166,14 @@ NON_NEGATIVE_ASSETS:Final = ["ASSETS", "CURRENT_ASSETS", "CASH", "INVENTORY", "R
 
 #Hyper-parameters
 
+#Logistic Regression
+C:Final = [0.001, 0.01, 0.1, 1, 10, 100, 1000, np.inf]
+l1_ratio:Final = [a/10 for a in range(0,11)]
+Class_weights:Final = [None, "balanced"]
+MAX_ITER_LOGISTIC:Final = 5000
+
+GRID_LOGISTIC:Final = ParameterGrid({
+    "C":C,
+    "l1_ratio":l1_ratio,
+    "class_weight":Class_weights
+})

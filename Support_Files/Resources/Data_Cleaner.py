@@ -1,7 +1,7 @@
 #Cleaner of the raw files
 from IMPORTS import *
 from CONFIG import NON_NEGATIVE_ASSETS, DATES_COL, PARQUET_DIR, PARQUET_NAMES, DELIST_CODES, MAX_GAP_MONTHS, HORIZONS, LAG_MONTH, QUARTERS, JOIN_LIST
-from CONFIG import CLEAN_DATA_DIR, CRSP_DELIST_CODES, CRSP_DELIST_ACTIONS, CRSP_PRIORITY_REASONS, DISTRESS_PRIORITY, CRSP_SEVERITY, LINK_PRIMARY, LINK_TYPES
+from CONFIG import CLEAN_DATA_DIR, CRSP_DELIST_CODES, CRSP_DELIST_ACTIONS, CRSP_PRIORITY_REASONS, DISTRESS_PRIORITY, CRSP_SEVERITY, LINK_PRIMARY, LINK_TYPES, EXIT_FLAGS, MARKER_TOLERANCE_M
 from STANDARD_NAMES import STANDARD_NAMES
 from RATIOS import Compute_Ratios, RATIOS
 
@@ -117,6 +117,19 @@ def Merge_Delist_Events(compustat_df:pl.DataFrame, crsp_df:pl.DataFrame) -> pl.D
 def Report_Delist_Sources(events_df:pl.DataFrame) -> None:
     print(events_df.group_by("DEL_SOURCE", "DEL_REASON").len().sort("DEL_SOURCE", "len", descending=[False, True]))
 
+#One row per GVKEY and DATE in the monthly security file: a firm with several share classes (SECURITY_ID) has one row per class
+#Keep the firm's primary US issue (PRIMARY_ISSUE_US in the link table); if it has no row that month, the priced class with the lowest SECURITY_ID
+def Keep_Primary_Issue(ret_df:pl.DataFrame, link_df:pl.DataFrame) -> pl.DataFrame:
+    primary = link_df.select("GVKEY", pl.col("PRIMARY_ISSUE_US").alias("PRIMARY_ID")).unique(subset="GVKEY", keep="first")
+    df = ret_df.join(primary, on="GVKEY", how="left")
+    df = (df.sort(["GVKEY", "DATE",
+                   (pl.col("SECURITY_ID") != pl.col("PRIMARY_ID")).fill_null(True),
+                   pl.col("PRICE_CLOSE_M").is_null(),
+                   "SECURITY_ID"])
+            .unique(subset=["GVKEY", "DATE"], keep="first", maintain_order=True)
+            .drop("PRIMARY_ID"))
+    return df
+
 #Reorder the entries per GVKEY first then by DATE
 def Order_GVKEY_DATE(df:pl.DataFrame) -> pl.DataFrame:
     df = df.sort("GVKEY","DATE",descending=False)
@@ -144,9 +157,18 @@ def Exit_Events(ret_df:pl.DataFrame, delist_df:pl.DataFrame, max_gap:int = MAX_G
         pl.when(still_trading).then(None).otherwise(pl.col("DEL_REASON")).alias("DEL_REASON"))
     return df
 
-#Add one label per horizon: EXIT_<h>M = deletion reason if the firm stops trading within h months after DATE
-#null = no exit within h | "UNKNOWN" = the firm is delisted but its timing can't be trusted, so the label is unknown (exclude from training)
-#EXIT_FLAG = deletion reason on the firm's last row only | EXIT_LAG_M = months from that row to the exit
+#True on the firm's row h months before the reference date ref (a per-GVKEY date, e.g. the firm's last row)
+#If that month has no row, the latest earlier row is used, at most MARKER_TOLERANCE_M months earlier (otherwise no row)
+def Row_H_Before(h:int, ref:pl.Expr, tolerance:int = MARKER_TOLERANCE_M) -> pl.Expr:
+    target = ref.dt.offset_by(f"-{h}mo").dt.month_end()
+    anchor = pl.col("DATE").filter(pl.col("DATE") <= target).max().over("GVKEY")
+    close_enough = anchor >= target.dt.offset_by(f"-{tolerance}mo").dt.month_end()
+    return ((pl.col("DATE") == anchor) & close_enough).fill_null(False)
+
+#Exit labels, positional: EXIT_<h>M is a marker telling which row to take the data from for horizon h
+#   EXIT_FLAG = deletion reason on the firm's last trading row (the event), "UNKNOWN" if the timing can't be trusted
+#   EXIT_<h>M = the same value, only on the row h months before that last row (see Row_H_Before); null everywhere else
+#   EXIT_LAG_M = months from the last row to the exit (first month without trading)
 def Add_Exit_Labels(df:pl.DataFrame, events_df:pl.DataFrame, horizons:list = HORIZONS) -> pl.DataFrame:
     #Company-level join: GVKEY only, no DATE
     df = df.join(events_df, on="GVKEY", how="left")
@@ -154,21 +176,16 @@ def Add_Exit_Labels(df:pl.DataFrame, events_df:pl.DataFrame, horizons:list = HOR
     df = df.filter(pl.col("LAST_TRADE").is_null() | (pl.col("DATE") <= pl.col("LAST_TRADE")))
     delisted = pl.col("DEL_REASON").is_not_null()
     timing_ok = pl.col("EXIT_TIMING_OK").fill_null(False)
-    labels = []
-    for h in horizons:
-        #month_end after the offset: e.g. 30 Sep + 3mo = 30 Dec, which would miss an exit on 31 Dec
-        in_window = (pl.col("EXIT_DATE") > pl.col("DATE")) & (pl.col("EXIT_DATE") <= pl.col("DATE").dt.offset_by(f"{h}mo").dt.month_end())
-        labels.append(pl.when(delisted & timing_ok & in_window).then(pl.col("DEL_REASON"))
-                        .when(delisted & ~timing_ok & in_window.fill_null(True)).then(pl.lit("UNKNOWN"))
-                        .otherwise(None).alias(f"EXIT_{h}M"))
-    #Event flag only on the firm's last row before it stops trading (reason, or "UNKNOWN" if the timing can't be trusted)
-    is_last = pl.col("DATE") == pl.col("DATE").max().over("GVKEY")
-    labels.append(pl.when(delisted & is_last & timing_ok).then(pl.col("DEL_REASON"))
-                    .when(delisted & is_last & ~timing_ok).then(pl.lit("UNKNOWN"))
-                    .otherwise(None).alias("EXIT_FLAG"))
+    #Reason of the event (same value for every row of the firm), null if the firm is not delisted
+    event = (pl.when(delisted & timing_ok).then(pl.col("DEL_REASON"))
+               .when(delisted).then(pl.lit("UNKNOWN"))
+               .otherwise(None))
+    last = pl.col("DATE").max().over("GVKEY")
+    labels = [pl.when(Row_H_Before(h, last)).then(event).otherwise(None).alias(f"EXIT_{h}M") for h in horizons]
+    labels.append(pl.when(pl.col("DATE") == last).then(event).otherwise(None).alias("EXIT_FLAG"))
     #Months between that last row and the exit (how far ahead the last information is)
     months = lambda c: pl.col(c).dt.year().cast(pl.Int32) * 12 + pl.col(c).dt.month().cast(pl.Int32)
-    labels.append(pl.when(delisted & is_last & timing_ok).then(months("EXIT_DATE") - months("DATE"))
+    labels.append(pl.when(delisted & timing_ok & (pl.col("DATE") == last)).then(months("EXIT_DATE") - months("DATE"))
                     .otherwise(None).alias("EXIT_LAG_M"))
     df = df.with_columns(labels)
     #Drop the future information so it can't leak into the features
@@ -220,6 +237,8 @@ def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFram
 
     #Get Returns columns
     RET_DF = Pre_clean("Returns")
+    #One share class per firm-month (otherwise firms with several classes appear twice)
+    RET_DF = Keep_Primary_Issue(ret_df=RET_DF, link_df=Link_DF)
 
     #Exit timing per GVKEY (all deletion reasons)
     Events_DF = Exit_Events(ret_df=RET_DF, delist_df=Delist_DF, max_gap=max_gap)
@@ -228,7 +247,7 @@ def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFram
 
     #Forward-fill per GVKEY (sorted first: the join does not keep the order)
     result = Order_GVKEY_DATE(df=result)
-    result = result.with_columns(pl.all().exclude("GVKEY").forward_fill().over("GVKEY"))
+    result = result.with_columns(pl.all().exclude("GVKEY","^EXIT_.*$").forward_fill().over("GVKEY"))
 
     #Compute Ratios
     result = Compute_Ratios(df=result)
@@ -255,6 +274,7 @@ if __name__ == "__main__":
         print(df[a].null_count()/len(df[a])*100)
         print(df[a].null_count())
         print(df[a].describe())
+
 
     df2 = Pre_clean("CRSP")
     print(df2.columns)

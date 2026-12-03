@@ -15,6 +15,7 @@ def Compute_Ratios(df:pl.DataFrame) -> pl.DataFrame:
     return df
 
 RATIOS:Final = ["ROA","CURRENT_RATIO","SOLVENCY_RATIO","ROE","ASSETS_TURNOVER","INVENTORY_TURNOVER","GROSS_MARGIN","BVPS","EPS","DPS"]
+RATIOS_PAPER:Final = ["ROA","CURRENT_RATIO","SOLVENCY_RATIO"]
 
 #Compute ROA
 def ROA(df:pl.DataFrame) -> pl.DataFrame:
@@ -67,16 +68,17 @@ def INVENTORY_TURNOVER(df:pl.DataFrame) -> pl.DataFrame:
 def GROSS_MARGIN(df:pl.DataFrame) -> pl.DataFrame:
     return df.with_columns(pl.when(pl.col("REVENUE_Q")>0).then((pl.col("REVENUE_Q")-pl.col("COGS_Q"))/pl.col("REVENUE_Q")).otherwise(None).alias("GROSS_MARGIN"))
 
-#Book Value Price per Share
+#Book Value per Share: common equity (CEQQ) / quarterly shares outstanding (CSHOQ), both in millions
+#(TOTAL_EQUITY and the monthly share count are too often missing)
 def BVPS(df:pl.DataFrame) -> pl.DataFrame:
-    return df.with_columns(pl.when(pl.col("SHARES_OUTSTANDING_M")>0).then(pl.col("TOTAL_EQUITY")/pl.col("SHARES_OUTSTANDING_M")).otherwise(None).alias("BVPS"))
+    return df.with_columns(pl.when(pl.col("SHARES_OUTSTANDING_Q")>0).then(pl.col("COMMON_EQUITY")/pl.col("SHARES_OUTSTANDING_Q")).otherwise(None).alias("BVPS"))
 
-#Earnings per share
+#Earnings per share: Compustat basic EPS excluding extraordinary items (EPSPXQ), quarterly
+#(rebuilding it needed PREFERRED_DIVIDENDS_YTD, which is almost always missing)
 def EPS(df:pl.DataFrame) -> pl.DataFrame:
-    avg_common_shares = (pl.col("SHARES_OUTSTANDING_M").shift(1).over("GVKEY") + pl.col("SHARES_OUTSTANDING_M")) / 2
-    return df.with_columns(pl.when(avg_common_shares > 0).then((pl.col("NET_INCOME_Q")-pl.col("PREFERRED_DIVIDENDS_YTD"))/avg_common_shares).otherwise(None).alias("EPS"))
+    return df.with_columns(pl.col("EPS_BASIC_EXCL_EXTRA_Q").alias("EPS"))
 
-#Dividends per Share
+#Dividends per share: Compustat dividends per share by ex-date (DVPSXQ), quarterly
+#(consistent with the quarterly EPS, unlike the year-to-date cash dividends)
 def DPS(df:pl.DataFrame) -> pl.DataFrame:
-    avg_common_shares = (pl.col("SHARES_OUTSTANDING_M").shift(1).over("GVKEY") + pl.col("SHARES_OUTSTANDING_M")) / 2
-    return df.with_columns(pl.when(avg_common_shares>0).then(pl.col("DIVIDENDS_CASH_YTD")/avg_common_shares).otherwise(None).alias("DPS"))
+    return df.with_columns(pl.col("DIVIDEND_PER_SHARE_EX_Q").alias("DPS"))
