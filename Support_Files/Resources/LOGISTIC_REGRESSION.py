@@ -2,10 +2,10 @@
 
 from IMPORTS import *
 from RATIOS import RATIOS_PAPER,RATIOS
-from Support_Files.Resources.DATA_SPLIT import Prep_Data
+from DATA_SPLIT import Prep_Data
 from Tools import Load_Data_Split
-from CONFIG import SEED, GRID_LOGISTIC, MAX_ITER_LOGISTIC,  HORIZONS
-from VISUALS import ROC_Curve, PR_Curve
+from CONFIG import SEED, GRID_LOGISTIC, MAX_ITER_LOGISTIC, HORIZONS, TABLES_DIR, MAX_GAP_MONTHS, FEATURE_SETS, FITS
+from VISUALS import ROC_Curve, PR_Curve, Winsor_Comparison
 
 
 #Elastic-net logistic regression solved with L-BFGS-B, in place of sklearn's saga
@@ -71,109 +71,103 @@ def Logit_Pipeline(g: dict):
     return make_pipeline(StandardScaler(), LogisticRegression(max_iter=MAX_ITER_LOGISTIC, random_state=SEED, **Solver_For(g), **g))
 
 
-def AUTO_LOGISTIC_REGRESSION(horizon = 3):
-    df_dict = Load_Data_Split(model="LOGISTIC",horizon=horizon)
-    prep_df = Prep_Data(df_dict=df_dict)
 
 
-    train_df_paper_x, train_df_paper_y = prep_df["train_df_paper_x"], prep_df["train_df_paper_y"]
-    valid_df_paper_x, valid_df_paper_y = prep_df["valid_df_paper_x"], prep_df["valid_df_paper_y"]
-    test_df_paper_x, test_df_paper_y = prep_df["test_df_paper_x"], prep_df["test_df_paper_y"]
-
-    train_df_x, train_df_y = prep_df["train_df_x"], prep_df["train_df_y"]
-    valid_df_x, valid_df_y = prep_df["valid_df_x"], prep_df["valid_df_y"]
-    test_df_x, test_df_y = prep_df["test_df_x"], prep_df["test_df_y"]
-
-    stats = prep_df["stats"]
-
-    result_paper = []
-    result_full = []
-
+#Grid search on validation AP for one feature set, then refit the best settings on train and on train + valid and score on test
+#data = {"train": (x, y), "valid": (x, y), "test": (x, y)}
+def Fit_Set(data:dict) -> dict:
+    (train_x, train_y), (valid_x, valid_y), (test_x, test_y) = data["train"], data["valid"], data["test"]
+    scores = []
     for g in GRID_LOGISTIC:
         #Regularization has no weight here
         if g["C"] == np.inf and g["l1_ratio"] > 0:
             continue
-        model_paper = Logit_Pipeline(g)
-        model_full = Logit_Pipeline(g)
-        model_paper.fit(train_df_paper_x, train_df_paper_y)
-        model_full.fit(train_df_x, train_df_y)
-
-        #Validation judge
-        proba_paper = model_paper.predict_proba(valid_df_paper_x)[:,1]
-        proba_full = model_full.predict_proba(valid_df_x)[:,1]
-
-        #Compute precision score, ROC
-        result_paper.append((average_precision_score(y_true=valid_df_paper_y, y_score=proba_paper),roc_auc_score(y_true=valid_df_paper_y, y_score=proba_paper),g))
-        result_full.append((average_precision_score(y_true=valid_df_y, y_score = proba_full),roc_auc_score(y_true=valid_df_y, y_score=proba_full),g))
+        proba = Logit_Pipeline(g).fit(train_x, train_y).predict_proba(valid_x)[:,1]
+        scores.append((average_precision_score(y_true=valid_y, y_score=proba), roc_auc_score(y_true=valid_y, y_score=proba), g))
 
     #best model by precision score
-    best_precision_paper, best_roc_paper, best_g_paper = max(result_paper, key=lambda x: x[0])
-    best_precision_full, best_roc_full, best_g_full = max(result_full, key=lambda x: x[0])
+    best_precision, best_roc, best_g = max(scores, key=lambda s: s[0])
 
-    final_paper_train = Logit_Pipeline(best_g_paper)
-    final_full_train = Logit_Pipeline(best_g_full)
-
-    #Separate objects: assigning final_paper_train would only copy the name, and the second fit would overwrite the first
-    final_paper_train_test = clone(final_paper_train)
-    final_full_train_test = clone(final_full_train)
-
-    #Refit on train only
-    final_paper_train.fit(train_df_paper_x, train_df_paper_y)
-    final_full_train.fit(train_df_x, train_df_y)
-
-    #Refit on train and valid (stack the rows: + on numpy arrays adds the values instead)
-    final_paper_train_test.fit(np.vstack([train_df_paper_x, valid_df_paper_x]), np.concatenate([train_df_paper_y, valid_df_paper_y]))
-    final_full_train_test.fit(np.vstack([train_df_x, valid_df_x]), np.concatenate([train_df_y, valid_df_y]))
-
-    #Predict on test
-    proba_test_paper_train = final_paper_train.predict_proba(test_df_paper_x)[:,1]
-    proba_test_full_train = final_full_train.predict_proba(test_df_x)[:,1]
-
-    proba_test_paper_train_test = final_paper_train_test.predict_proba(test_df_paper_x)[:,1]
-    proba_test_full_train_test = final_full_train_test.predict_proba(test_df_x)[:,1]
-
-    result_test = {
-        "PAPER_TRAIN":
-            {
-                "BEST_G": best_g_paper,
-                "PRECISION": average_precision_score(y_true = test_df_paper_y, y_score = proba_test_paper_train),
-                "ROC": roc_auc_score(y_true = test_df_paper_y, y_score = proba_test_paper_train)
-            },
-        "FULL_TRAIN":{
-            "BEST_G": best_g_full,
-            "PRECISION": average_precision_score(y_true = test_df_y, y_score = proba_test_full_train),
-            "ROC": roc_auc_score(y_true = test_df_y, y_score = proba_test_full_train)
-        },
-        "PAPER_TRAIN_VALID":{
-            "BEST_G": best_g_paper,
-            "PRECISION": average_precision_score(y_true = test_df_paper_y, y_score = proba_test_paper_train_test),
-            "ROC": roc_auc_score(y_true = test_df_paper_y, y_score = proba_test_paper_train_test)
-        },
-        "FULL_TRAIN_VALID":{
-            "BEST_G": best_g_full,
-            "PRECISION": average_precision_score(y_true = test_df_y, y_score = proba_test_full_train_test),
-            "ROC": roc_auc_score(y_true = test_df_y, y_score = proba_test_full_train_test)
-        }
-    }
+    #Fresh pipeline per fit (stack the rows: + on numpy arrays adds the values instead)
+    fit_data = {"train": (train_x, train_y),
+                "train + valid": (np.vstack([train_x, valid_x]), np.concatenate([train_y, valid_y]))}
+    output = {}
+    for fit, (x, y) in fit_data.items():
+        proba = Logit_Pipeline(best_g).fit(x, y).predict_proba(test_x)[:,1]
+        output[fit] = {"BEST_G": best_g,
+                       "VALID_PRECISION": best_precision,
+                       "VALID_ROC": best_roc,
+                       "PRECISION": average_precision_score(y_true=test_y, y_score=proba),
+                       "ROC": roc_auc_score(y_true=test_y, y_score=proba),
+                       "PROBA": proba}
+    return output
 
 
-    #CURVES: test labels and probabilities of the train-only models, the only entries the ROC / PR functions read
-    return {"CURVES": {"Paper ratios": (test_df_paper_y, proba_test_paper_train),
-                       "All ratios": (test_df_y, proba_test_full_train)},
+def AUTO_LOGISTIC_REGRESSION(horizon:int = 3, winsor:bool = False)-> dict:
+    df_dict = Load_Data_Split(model="LOGISTIC",horizon=horizon)
+    prep_df = Prep_Data(df_dict=df_dict, winsor=winsor)
+
+    result_test = {}
+    curves = {fit: {} for fit in FITS}
+    for set_name, (label, x_key, y_key) in FEATURE_SETS.items():
+        data = {split: (prep_df[x_key.format(split)], prep_df[y_key.format(split)]) for split in ("train", "valid", "test")}
+        output = Fit_Set(data)
+        test_y = data["test"][1]
+        for fit, suffix in FITS.items():
+            scores = output[fit]
+            curves[fit][label] = (test_y, scores.pop("PROBA"))
+            result_test[f"{set_name}_{suffix}"] = scores
+
+    #CURVES: test labels and probabilities of the final models, one group per fit (one image each), read by the ROC / PR functions
+    return {"CURVES": curves,
             "RESULTS": result_test,
-            "STATS": stats}
+            "STATS": prep_df["stats"],
+            "HORIZON": horizon,
+            "WINSOR": winsor}
+
+#One row per horizon, data (raw / winsorized), feature set and fit: test AP and ROC AUC, validation AP, best settings
+def Results_Table(result:dict) -> pl.DataFrame:
+    rows = []
+    for output in result.values():
+        horizon, winsor = output["HORIZON"], output["WINSOR"]
+        for set_name in FEATURE_SETS:
+            for fit, suffix in FITS.items():
+                scores = output["RESULTS"][f"{set_name}_{suffix}"]
+                rows.append({"HORIZON": horizon, "DATA": "Winsorized" if winsor else "Asinh", "SET": set_name, "FIT": fit,
+                             "TEST_PRECISION": scores["PRECISION"], "TEST_ROC": scores["ROC"],
+                             "VALID_PRECISION": scores["VALID_PRECISION"], "VALID_ROC": scores["VALID_ROC"],
+                             "TEST_ROWS": len(output["STATS"][set_name]["test"]),
+                             "TEST_POSITIVES": int(output["STATS"][set_name]["test"].sum()),
+                             "BEST_G": str(scores["BEST_G"])})
+    return pl.DataFrame(rows)
 
 
-def LOGISTIC_HANDLER(Horizons = HORIZONS):
+def LOGISTIC_HANDLER(Horizons = HORIZONS)->dict:
     result = {}
     for Horizon in Horizons:
-        start = time.time()
-        output = AUTO_LOGISTIC_REGRESSION(horizon = Horizon)
-        ROC_Curve(output["CURVES"], model="Logistic regression", horizon=Horizon)
-        PR_Curve(output["CURVES"], model="Logistic regression", horizon=Horizon)
-        result[f"{Horizon}M"] = output
-        end = time.time()
-        print(f"{Horizon}: {round(end-start,3)}s")
+        #Asinh ratios + flags (main files), then raw ratios winsorized (robustness check)
+        for winsor in (False, True):
+            start = time.time()
+            output = AUTO_LOGISTIC_REGRESSION(horizon = Horizon, winsor=winsor)
+            model = "Logistic regression winsorized" if winsor else "Logistic regression"
+            for fit, curves in output["CURVES"].items():
+                ROC_Curve(curves, model=model, horizon=Horizon, fit=fit)
+                PR_Curve(curves, model=model, horizon=Horizon, fit=fit)
+            key = f"{Horizon}M_Winsorized" if winsor else f"{Horizon}M"
+            result[key] = output
+            end = time.time()
+            print(f"{key}: {round(end-start,3)}s")
+
+    #Asinh vs winsorized across horizons, one image per fit; scores also saved as a table
+    table = Results_Table(result)
+    table.write_csv(TABLES_DIR/f"Logistic_regression_test_scores_{MAX_GAP_MONTHS}_MAX_GAP.csv")
+    for fit in FITS:
+        Winsor_Comparison(table.filter(pl.col("FIT") == fit), model="Logistic regression", labels={k: v[0] for k, v in FEATURE_SETS.items()}, fit=fit)
+    return result
 
 if __name__ == "__main__":
-    LOGISTIC_HANDLER()
+    s = time.time()
+    a = LOGISTIC_HANDLER()
+    print(a)
+    e = time.time()
+    print(e-s)

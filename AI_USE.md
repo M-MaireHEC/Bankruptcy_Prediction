@@ -106,6 +106,31 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 81 | 2026-12-03 18:38 | 🐛 Debugging | Fixed the ROC_Curve unpacking error: curves now returned under a CURVES key in LOGISTIC_REGRESSION.py |
 | 82 | 2026-12-03 18:45 | 🐛 Debugging | Fixed the saga ConvergenceWarnings: elastic-net fits now use an exact L-BFGS-B estimator (ElasticNet_Logit) |
 | 83 | 2026-12-03 19:08 | 📝 Documentation / Writing | Mermaid flowchart of LOGISTIC_REGRESSION.py (LOGISTIC_REGRESSION_FLOW.md) |
+| 84 | 2026-12-03 19:17 | ✨ Feature / Implementation | ROC / PR graphs now show the train + valid models next to the train-only models |
+| 85 | 2026-12-03 19:22 | ✨ Feature / Implementation | Train + valid curves drawn dashed in the ROC / PR graphs |
+| 86 | 2026-12-03 19:24 | ✨ Feature / Implementation | ROC / PR curves split into two images per horizon: fit on train and fit on train + valid |
+| 87 | 2026-12-03 19:53 | 💡 Opinion / Advice | Neural network library choice (sklearn vs PyTorch vs Keras) and grid-search options |
+| 88 | 2026-12-03 19:57 | 📚 Explanation | MLPClassifier hidden_layer_sizes: any number of layers, not limited to 2 |
+| 89 | 2026-12-03 19:58 | 📚 Explanation | MLPClassifier activation: one function for all hidden layers; per-layer needs PyTorch / Keras |
+| 90 | 2026-12-03 20:00 | 💡 Opinion / Advice | PyTorch (+ skorch) recommended over Keras for per-layer activation control |
+| 91 | 2026-12-04 10:20 | ✨ Feature / Implementation | Logistic regression: PAPER_FULL feature set, winsor runs + comparison chart, visual folders per type/chart/gap/horizon |
+| 92 | 2026-12-04 10:45 | 🛠️ Simple Task | Scheduled check of the full logistic run: already reviewed and logged in #91, nothing new |
+| 93 | 2026-12-04 13:18 | 📚 Explanation | How to implement a PyTorch network with skorch: the Net class, calling it, grid loop, early stopping |
+| 94 | 2026-12-04 13:27 | 📚 Explanation | Line-by-line explanation of the PyTorch Net class (isinstance check, layer loop, Sequential, forward) |
+| 95 | 2026-12-04 14:35 | 📚 Explanation | skorch NeuralNet vs NeuralNetClassifier vs NeuralNetBinaryClassifier |
+| 96 | 2026-12-04 15:03 | ✨ Feature / Implementation | Neural network pipeline (NEURAL NETWORK.py) built like the logistic regression: grid on valid AP, refits, curves, table |
+| 97 | 2026-12-04 15:18 | 💡 Opinion / Advice | GPU (CUDA) vs CPU for the 1,032-network grid: GPU unlikely to help, run CPU fits in parallel instead |
+| 98 | 2026-12-04 15:23 | 💡 Opinion / Advice | Run-time estimate for the 234-network grid without parallelism: ~40 h |
+| 99 | 2026-12-04 15:26 | 💡 Opinion / Advice | Parallel fits on other machines, effect of 20 epochs, and further speed-ups (early stopping, batch size, plain loop) |
+| 100 | 2026-12-04 15:29 | ✨ Feature / Implementation | Neural network rewritten in plain PyTorch with early stopping and parallel grid fits |
+| 101 | 2026-12-04 15:35 | 🐛 Debugging | Fixed BrokenProcessPool when NEURAL_NETWORK.py runs as a script (workers could not load __main__) |
+| 102 | 2026-12-04 15:54 | 🛠️ Simple Task | Which neural network process is running: the user's optimized run; Claude's test stopped |
+| 103 | 2026-12-04 15:56 | 💡 Opinion / Advice | 4 horizons in ~30 min: consistent with the 3M benchmark |
+| 104 | 2026-12-04 15:57 | 💡 Opinion / Advice | Saving neural network results to skip recomputation (joblib.Memory cache + saved outputs) |
+| 105 | 2026-12-04 15:59 | ✨ Feature / Implementation | Neural network: disk cache of grid results, saved run outputs, redraw without training |
+| 106 | 2026-12-04 16:19 | 📊 Data & Modeling | Preliminary results: cache test status and first full NN run vs logistic regression |
+| 107 | 2026-12-04 16:28 | 📚 Explanation | First run with the cache takes the same time: it fills the cache; the next run is the fast one |
+| 108 | 2026-12-04 18:07 | 📝 Documentation / Writing | Mermaid flowchart of NEURAL_NETWORK.py (NEURAL_NETWORK_FLOW.md) |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -1166,3 +1191,314 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Short notes under the chart. Noted that `LOGISTIC_HANDLER` builds `result` but does not return it.
 
 **Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION_FLOW.md`, `AI_USE.md`
+
+### #84 · 2026-12-03 19:17 · ✨ Feature / Implementation
+
+**Query**
+> add the train and test results also in the graphs.
+
+**Answer**
+- Read as: also draw the models refit on train + valid (`final_*_train_test`), which were only in `RESULTS`. `CURVES` now holds four test-set curves: paper / all ratios × fit on train / fit on train + valid (one colour each).
+- `PR_Curve`: one random-guess line per distinct test set instead of one per curve, so the four curves give two baselines, not four duplicates.
+- Ran horizon 3 and checked the PNGs: ROC AUC 0.718 / 0.836 (train) and 0.718 / 0.835 (train + valid); AP 0.084 / 0.193 and 0.084 / 0.196. The two paper-ratio curves almost overlap (same settings, near-identical fits).
+- Updated LOGISTIC_REGRESSION_FLOW.md to match.
+
+**Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `Support_Files/Resources/VISUALS.py`, `DOCUMENTATION/LOGISTIC_REGRESSION_FLOW.md`, `AI_USE.md` (plus regenerated 3M figures)
+
+### #85 · 2026-12-03 19:22 · ✨ Feature / Implementation
+
+**Query**
+> Yes, dash them
+
+**Answer**
+- `ROC_Curve` / `PR_Curve` accept an optional third element per curve, `(y, proba, dash)`, with a plotly line style; solid when left out, so other callers still work.
+- LOGISTIC_REGRESSION.py passes `"dash"` for the two train + valid curves. ROC random-guess diagonal changed from dashed to dotted so it is not confused with them.
+- Regenerated the 3M figures and checked them: the overlapping paper-ratio lines are now both visible.
+
+**Files changed:** `Support_Files/Resources/VISUALS.py`, `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `AI_USE.md` (plus regenerated 3M figures)
+
+### #86 · 2026-12-03 19:24 · ✨ Feature / Implementation
+
+**Query**
+> create rather 2 images.
+
+**Answer**
+- `CURVES` is now grouped by fit (`"train"`, `"train + valid"`), each with paper vs all ratios; `LOGISTIC_HANDLER` draws one ROC and one PR image per fit. The dashed style is no longer used (optional style support kept in VISUALS.py).
+- `ROC_Curve` / `PR_Curve` take an optional `fit` argument: added to the file name (`..._3M_test_fit_train`, `..._fit_train_valid`) and to a subtitle line ("Test set, fit on train + valid"), which also fixed the PR title being cut off.
+- Regenerated the 3M figures and checked them. The old combined `..._3M_test` files are still in the output folders (not deleted).
+- Updated DOCUMENTATION/LOGISTIC_REGRESSION_FLOW.md.
+
+**Files changed:** `Support_Files/Resources/VISUALS.py`, `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `DOCUMENTATION/LOGISTIC_REGRESSION_FLOW.md`, `AI_USE.md` (plus new 3M figures)
+
+### #87 · 2026-12-03 19:53 · 💡 Opinion / Advice
+
+**Query**
+> I am considering the library for neural network. I see Pytorch, sklearn and keras. what would you recommend by speed ? I liked the Parametric Grid as it allowed for an easy hyperparameter tuning so would tend to sklearn. do the competing libraries have something similar ? what to recommend ?
+
+**Answer**
+- Speed: with ~10k rows and ~10–40 features, every library fits a small network in seconds on CPU; a GPU would not help. Grid size matters far more than the library.
+- `ParameterGrid` is only a list of setting combinations, so it works with any library. Library-specific tools: skorch (PyTorch as an sklearn estimator), scikeras (Keras as an sklearn estimator), KerasTuner, Optuna (any library).
+- Recommended: start with sklearn `MLPClassifier`, same structure as the logistic regression (`Pipeline`, `ParameterGrid`, own validation loop). Checked: sklearn 1.9.1 supports `sample_weight`, so `compute_sample_weight("balanced")` replaces `class_weight`.
+- Caveat: its `early_stopping=True` uses a random 10% of train, not the time-based valid set; use a fixed `max_iter` in the grid instead (or `partial_fit` loop). Move to PyTorch + skorch only if dropout, batch norm or early stopping on the real valid set are needed. Keras not recommended here. None of torch / keras / skorch / optuna are installed.
+
+**Files changed:** `AI_USE.md`
+
+### #88 · 2026-12-03 19:57 · 📚 Explanation
+
+**Query**
+> [Quoted: "Settings to put in the grid: hidden_layer_sizes (e.g. (16,), (32,), (32, 16)), alpha (L2 penalty), learning_rate_init, batch_size, and the class weighting."] is it limited to 2 layers ?
+
+**Answer**
+- No: `hidden_layer_sizes` is a tuple with one number per hidden layer, so its length sets the depth, e.g. `(64, 32, 16)` = 3 layers, `(32,) * 5` = 5 layers. The examples were only small starting points.
+- For ~10–40 tabular features and ~10k rows, 1–2 layers is usually enough; deeper sklearn MLPs have no dropout / batch norm, overfit or train less reliably, and slow the grid. Suggested a few depths in the grid and letting validation AP decide.
+
+**Files changed:** `AI_USE.md`
+
+### #89 · 2026-12-03 19:58 · 📚 Explanation
+
+**Query**
+> and can I choose what layers are what activation functions ?
+
+**Answer**
+- Not in sklearn: `activation` (`"relu"`, `"tanh"`, `"logistic"`, `"identity"`) applies to every hidden layer; the output layer is always logistic (sigmoid) for a binary target.
+- Per-layer activations need PyTorch (e.g. `nn.Sequential` with a different activation after each `nn.Linear`) or Keras (`activation=` per `Dense` layer).
+- Advice: mixing activations rarely changes results on small tabular data; putting `["relu", "tanh"]` in the grid covers the useful choice, so not a reason to leave sklearn.
+
+**Files changed:** `AI_USE.md`
+
+### #90 · 2026-12-03 20:00 · 💡 Opinion / Advice
+
+**Query**
+> I would prefer to have more control on the activation function and trying different ones. so between pytorch and keras which one to recommend ?
+
+**Answer**
+- Recommended PyTorch with skorch: the network is a small `nn.Module` whose activations can be grid parameters (`module__activations=...`); skorch makes it an sklearn estimator, so `make_pipeline(StandardScaler(), net)`, `clone` and the `ParameterGrid` loop work as for the logistic regression.
+- skorch also covers the project's needs: early stopping on the real (time-based) valid set (`train_split=predefined_split(...)` + `EarlyStopping`), class imbalance via `criterion__pos_weight`, `predict_proba` for AP / ROC.
+- Keras is fine but brings a backend (TensorFlow / JAX) and scikeras for the sklearn bridge; no advantage here.
+- Checked with `pip install --dry-run` on the venv (Python 3.14): torch 2.15.0 + skorch 1.4.0 resolve (TensorFlow 2.22 / Keras 3.15 too). Nothing installed.
+
+**Files changed:** `AI_USE.md`
+
+### #91 · 2026-12-04 10:20 · ✨ Feature / Implementation
+
+**Query**
+> can you please now do same logic as after for the models. I have added a paper full that is the common universe between RATIOS and RATIOS PAPER as there is less companies in RATIOS to see if it is chance or does the additional RATIOS add any value. the graphs will need to include this new one for both graph. there is a new keyword also that is winsor which uses the winsorized data sets. want also a comparison if winsor did any effect. please also make folders per type in the visuals as it will become really messy, add the folder path to CONFIG. The structure should be Type (PNG), Chart Type (ex: histogram or AUC), Max Gap (in our case 12 as MAX_GAP == 12), Horizon (3,6, etc),
+
+**Answer**
+- `AUTO_LOGISTIC_REGRESSION` now loops over three feature sets (`FEATURE_SETS`: PAPER, FULL, PAPER_FULL) through a new `Fit_Set` (grid search on valid AP, refit on train and train + valid, score on test); `RESULTS` gains `PAPER_FULL_TRAIN` / `PAPER_FULL_TRAIN_VALID`, ROC and PR images show three curves. `Prep_Data` stats include PAPER_FULL.
+- Bug fixed: `winsor` was accepted but never passed to `Prep_Data`, so the "winsorized" runs used the asinh files.
+- Winsor comparison: `Results_Table` collects every score into `Results/Tables/Logistic_regression_test_scores_12_MAX_GAP.csv`; new `Winsor_Comparison` plots test AP and ROC AUC across horizons (solid = asinh, dashed = winsorized), one image per fit. Labelled "asinh", not "raw", since the main files are asinh-transformed.
+- CONFIG: `TABLES_DIR`, `CHART_DIRS`, `Visual_Dir(file_type, chart, horizon)` -> `<PNG|SVG|HTML>/<Histogram|ROC|Precision_Recall|Winsor_Comparison>/12_MAX_GAP/<h>M`; `Save_Figure` and the histograms use it (also fixes the `.html_12_max_gap.html` names). Old flat files left in place.
+- Ran all 8 horizons (about 25 s per run, 16 runs). Test AP, fit on train: FULL beats PAPER_FULL at every horizon (3M: 0.193 vs 0.107, 24M: 0.078 vs 0.051; ROC AUC about +0.07 to +0.12), so the extra ratios add value beyond the smaller sample. PAPER_FULL is also above PAPER, so part of the PAPER vs FULL gap comes from the sample. Winsorizing changes little: for FULL it lowers AP at short horizons (3M: 0.164 vs 0.193), for the paper sets it moves scores by about ±0.01. No significance test yet (a paired bootstrap of FULL vs PAPER_FULL on the same test rows would show whether the gap could be chance).
+
+**Files changed:** `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/DATA_SPLIT.py`, `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `Support_Files/Resources/VISUALS.py`, `DOCUMENTATION/LOGISTIC_REGRESSION_FLOW.md`, `AI_USE.md` (plus regenerated figures and results CSV)
+
+### #92 · 2026-12-04 10:45 · 🛠️ Simple Task
+
+**Query**
+> Check the background logistic regression full run (task b2mg8mwt6) output in the scratchpad full_run.txt, review figures, update AI_USE #91 results line, then wrap up.
+> (automatic follow-up check scheduled during #91, not typed by the user)
+
+**Answer**
+- Already done in #91: the run finished (16 runs, exit 0), figures checked, #91 results line filled in. Nothing new to do.
+
+**Files changed:** `AI_USE.md`
+
+### #93 · 2026-12-04 13:18 · 📚 Explanation
+
+**Query**
+> explain how pytorch and skorch can be implemented. I understand that skorch allow me to make the pipeline using .fit etc by passing parameters. I question also what happens when you give parameter nn.RELU *3 when there is only one layer. What I question is what do I do with the class and how do I then call. make examples here
+
+**Answer**
+- `zip` stops at the shorter input: 1 layer + 3 activations → extras ignored; 3 layers + 1 activation → only 1 layer built, silently. Proposed a `Net` that accepts one activation for all layers or exactly one per layer, and raises `ValueError` otherwise.
+- The class is never called directly: pass the class to `NeuralNetBinaryClassifier(Net, module__n_in=..., module__layers=...)`; skorch builds it at `fit` with the `module__*` arguments. `forward` returns logits; skorch applies the sigmoid in `predict_proba`.
+- Examples: `NN_Pipeline(g)` (StandardScaler → float32 cast → net) used in the same `ParameterGrid` loop as the logistic regression; `clone` + refit on train + valid; early stopping on the real valid set with `predefined_split` + `EarlyStopping` (valid set must be scaled by hand: it bypasses the pipeline); `criterion__pos_weight` for class imbalance.
+- Pitfalls: X and y must be float32; skorch's default `train_split` holds out a random 20% (set `None` or `predefined_split`); `iterator_train__shuffle=True` is off by default; seed with `torch.manual_seed`.
+- All examples run on synthetic data (torch 2.15.0, skorch 1.4.0).
+
+**Files changed:** `AI_USE.md`
+
+### #94 · 2026-12-04 13:27 · 📚 Explanation
+
+**Query**
+> explain the class definition you did because apart of line super() I am confused why you are looking istances etc
+
+**Answer**
+- `isinstance(activations, (tuple, list))` only checks whether one activation (e.g. `nn.ReLU`) or a tuple of them was passed; a single one is repeated once per layer, so both call styles work. The length check then stops a layer / activation mismatch.
+- Explained the rest line by line: `super().__init__()`, the `blocks` list and `prev` (input size of the next layer), `act()` creating the activation layer from its class, `nn.Sequential(*blocks)`, and `forward` with `squeeze(-1)` turning shape (batch, 1) into (batch,).
+- Gave a simpler version without `isinstance` (always one activation per layer) and an example trace of what is built.
+
+**Files changed:** `AI_USE.md`
+
+### #95 · 2026-12-04 14:35 · 📚 Explanation
+
+**Query**
+> what is the difference between the NeuralNet and NeuralNerBinary ?
+
+**Answer**
+- `NeuralNet`: generic base class; no default loss (must pass `criterion`), `predict_proba` returns the raw `forward` output, no classifier behaviour.
+- `NeuralNetBinaryClassifier`: default loss `BCEWithLogitsLoss`, module outputs one logit per row (shape (batch,)), `predict_proba` applies the sigmoid and returns 2 columns, `predict` uses `threshold` (0.5), y must be float. Fits the bankruptcy 0/1 target.
+- Also mentioned `NeuralNetClassifier` (multi-class, default `NLLLoss`, module outputs one probability per class) and `NeuralNetRegressor`.
+- Checked the defaults and `predict_proba` in the installed skorch 1.4.0.
+
+**Files changed:** `AI_USE.md`
+
+### #96 · 2026-12-04 15:03 · ✨ Feature / Implementation
+
+**Query**
+> can you please duplicate the pipeline as done for LoGISTIC for Neural Network ?
+
+**Answer**
+- Wrote `NEURAL NETWORK.py` mirroring LOGISTIC_REGRESSION.py: `Net`, `NN_Net` / `NN_Pipeline` (StandardScaler → float32 → skorch `NeuralNetBinaryClassifier`), `Fit_Set` (grid on validation AP, refit best on train and on train + valid, test AP / ROC AUC), `AUTO_NEURAL_NETWORK`, `NEURAL_NETWORK_HANDLER` (asinh + winsorized, curves, CSV table, winsor comparison; reuses `Results_Table`). Reads the "NEURAL" split files.
+- Speed-up: grid points that differ only in `max_epochs` share one network trained to the largest value and scored on valid after each epoch (`EpochScoring` + `predefined_split`): 16,200 grid points → 1,800 networks. Checked: valid AP at epoch 20 of a 30-epoch run = a separate 20-epoch run = sklearn AP (0.196348).
+- Ran horizon 3 with a 16-point test grid (382 s): e.g. FULL fit on train test AP 0.169 / ROC 0.858. Figures, CSV and comparison charts created.
+- Open point: the full `NEURAL_GRID` is still ~15–20 h per feature set and data version, ~30–40 days for all 8 horizons. Also flagged `BATCH_SIZES = [36, 49, 64]` (x**2, probably meant 2**x) and no class weighting in the NN grid.
+
+**Files changed:** `Support_Files/Resources/NEURAL NETWORK.py`, `Support_Files/Resources/IMPORTS.py`, `AI_USE.md` (plus 3M neural network figures and table)
+
+### #97 · 2026-12-04 15:18 · 💡 Opinion / Advice
+
+**Query**
+> shrank it to 1032 and installing CUDA tool kit if it could help compute time. what do you think ?
+
+**Answer**
+- Checked: RTX 3070 (driver 610.88), Ryzen 7 5800X (8 cores); installed torch is `2.15.0+cpu`, so the CUDA Toolkit alone changes nothing (CONFIG prints "CUDA Not Available"). A CUDA build of torch would be needed; it ships its own CUDA runtime, the toolkit itself is not required.
+- Measured on CPU (11.8k rows): single-thread is faster than 8 threads for these small networks (~0.11–0.17 s vs 0.19–0.42 s per epoch). Time is per-batch overhead, not maths, so a GPU is unlikely to help and can be slower.
+- Estimate: 1,032 networks × 100 epochs ≈ 3–4 h per feature set and data version, ~7 days for everything sequentially; running 8 single-thread fits in parallel (joblib) would bring it to roughly a day.
+- Noted `MAX_EPOCHS = [100]`: with the epoch grouping, extra epoch values (20…100) cost nothing, so the list can be restored.
+
+**Files changed:** `AI_USE.md`
+
+### #98 · 2026-12-04 15:23 · 💡 Opinion / Advice
+
+**Query**
+> I shrank it further to 234. without parallel how long do you estimate it ?
+
+**Answer**
+- Measured on the 3M data with default 8 threads, 12 sampled grid networks: 0.156 s/epoch on PAPER (11.8k rows), 0.105 s/epoch on FULL (9.1k rows).
+- 234 networks × 100 epochs: ~61 min PAPER, ~41 min FULL, ~40 min PAPER_FULL, plus ~15% for validation scoring each epoch and the refits → ~2.5 h per horizon and data version.
+- 8 horizons × asinh + winsorized = 16 runs → ~40 h (about 1.5–2 days), assuming other horizons have similar row counts. With 8 parallel single-thread workers: roughly 5–6 h.
+
+**Files changed:** `AI_USE.md`
+
+### #99 · 2026-12-04 15:26 · 💡 Opinion / Advice
+
+**Query**
+> what happens if another user has no ryzen and you parallelize is it robust ? and dropped the epoch to 20 how big of time gain and how make it more efficient ?
+
+**Answer**
+- Parallel with joblib is portable (any CPU / OS; `n_jobs` from the core count or a CONFIG setting). Needs 1 torch thread per worker and a seed set inside each fit; results do not depend on the number of workers. Costs ~0.3–0.5 GB RAM per worker.
+- 100 → 20 epochs: time is linear in epochs, so ~40 h → ~8 h. Risk: under-training (in the earlier small test the paper set preferred 40 epochs).
+- Measured (3M paper set): batch 128 → 256 → 512 at 0.154 → 0.097 → 0.087 s/epoch with skorch; a plain PyTorch loop on pre-built tensors was 1.7–3.2× faster than skorch.
+- Recommended order: early stopping on valid AP (max 100, patience ~10, best epoch kept) instead of fixed 20, parallel workers, batch 256/512; plain loop only if still too slow.
+
+**Files changed:** `AI_USE.md`
+
+### #100 · 2026-12-04 15:29 · ✨ Feature / Implementation
+
+**Query**
+> apply the early stopping, rewrite using plain PyTorch, parallelize.
+
+**Answer**
+- NEURAL_NETWORK.py: skorch replaced by `NN_Classifier` (sklearn-style, plain PyTorch loop, scaler inside, fixed seed for weights and batch order). With a validation set it scores AP after every epoch, stops after `EARLY_STOP_PATIENCE` epochs without improvement and keeps the best epoch's weights; refits use `max_epochs` = best epoch.
+- Grid fits run in parallel with joblib (`Grid_Point`, one torch thread per worker); results return in grid order, so the best settings do not depend on the number of workers.
+- CONFIG: grid keys `layers` / `activations` / `lr` / `batch_size`; `MAX_EPOCHS = 100` (cap), `EARLY_STOP_PATIENCE = 10`, `N_JOBS = -1`; removed the skorch settings. IMPORTS: added `copy`, `joblib`; removed the skorch helpers added earlier.
+- Checked: refit to the best epoch reproduces the validation AP exactly (0.176710); serial and parallel give identical results (16-network test: 32 s vs 22 s). Full 3M run with the 234-network grid started to measure real time.
+
+**Files changed:** `Support_Files/Resources/NEURAL_NETWORK.py`, `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/IMPORTS.py`, `AI_USE.md`
+
+### #101 · 2026-12-04 15:35 · 🐛 Debugging
+
+**Query**
+> [Pasted traceback, condensed: loky `BrokenProcessPool: A task has failed to un-serialize`, caused by `AttributeError: module '__main__' has no attribute 'expit'`, raised from `Fit_Set` → `Parallel(...)` when running NEURAL_NETWORK.py; preceded by "process not found" cleanup errors]
+
+**Answer**
+- Cause: run directly, the file is `__main__`; joblib sends `Grid_Point` to the workers as a reference to `__main__`, which in a worker is not the script, so its names (`expit`, ...) are missing. Earlier tests imported the module, so they did not hit it. The "process not found" lines are only loky cleaning up after the crash.
+- Fix: the `__main__` block imports `NEURAL_NETWORK` and calls `NEURAL_NETWORK.NEURAL_NETWORK_HANDLER()`, so workers import the module by name.
+- Full 234-network grid on 3M (asinh + winsorized) finished in 533 s → all 8 horizons ≈ 1–1.5 h. Best e.g. FULL fit on train: test AP 0.182 / ROC 0.863, (4, 2, 1) Tanh, 52 epochs.
+
+**Files changed:** `Support_Files/Resources/NEURAL_NETWORK.py`, `AI_USE.md`
+
+### #102 · 2026-12-04 15:54 · 🛠️ Simple Task
+
+**Query**
+> at the moment are you running a optimized or unoptimized process ?
+
+**Answer**
+- The run in progress (started 15:49 from PyCharm, `NEURAL_NETWORK.py`, 16 loky workers) is the user's own and uses the optimized code: plain PyTorch, early stopping, parallel grid, and the `__main__` fix (file saved 15:36, before the start). Its workers are running, so the pickling fix works.
+- Claude's own small as-a-script test (started 15:36) was competing for the CPU and was stopped; it is no longer needed.
+- The earlier 533 s 3M benchmark (Claude's) had already finished at 15:46.
+
+**Files changed:** `AI_USE.md`
+
+### #103 · 2026-12-04 15:56 · 💡 Opinion / Advice
+
+**Query**
+> I changed the number of horizons. now has 4 horizons. and computed more or less 30 mins
+
+**Answer**
+- Consistent with the benchmark: 3M asinh + winsorized took ~9 min, so 4 horizons ≈ 36 min; ~30 min is in line (horizons differ in row counts and early-stopping lengths).
+- HORIZONS is now [6, 12, 18, 24]; back to 8 horizons would be ~1 h. The logistic regression reads the same HORIZONS, so it now also runs these 4.
+
+**Files changed:** `AI_USE.md`
+
+### #104 · 2026-12-04 15:57 · 💡 Opinion / Advice
+
+**Query**
+> would be worth to put some save states to run it next time quicker.
+
+**Answer**
+- Yes: almost all time is the grid search, and reruns often change nothing in it (re-drawing charts, adding horizons or grid points, resuming after a crash).
+- Recommended: `joblib.Memory` on `Grid_Point` (cache on disk, keyed on the data, settings and function code; only new or changed points are trained) plus saving each run's outputs (scores, test probabilities) so charts / tables can be redrawn without training.
+- Caveats: the key only sees `Grid_Point`'s own code, so a `CACHE_VERSION` setting is needed to force a refresh after changing `Net` / `NN_Classifier`; cache folder size small (scores only). Not implemented yet.
+
+**Files changed:** `AI_USE.md`
+
+### #105 · 2026-12-04 15:59 · ✨ Feature / Implementation
+
+**Query**
+> Yes, add them
+
+**Answer**
+- `Grid_Point_Cached` = `joblib.Memory(CACHE_DIR).cache(Grid_Point)`: grid results are reused when data, settings, `Grid_Point` code and `CACHE_VERSION` are unchanged; only new or changed points train.
+- Each run's output (scores, test probabilities, stats) is pickled to `RUNS_DIR`; `NEURAL_NETWORK_REDRAW()` rebuilds curves, CSV table and comparison charts without training. Plotting moved to `Draw_Results`.
+- CONFIG: `RUNS_DIR` (Results/Runs), `CACHE_DIR` (Support_Files/Cache), `CACHE_VERSION = 1` (raise after changing `Net` / `NN_Classifier`). IMPORTS: `Memory`, `pickle`. Both folders added to `.gitignore`.
+- The user's run started 15:49 uses the previous code, so it fills neither the cache nor the saved runs.
+
+**Files changed:** `Support_Files/Resources/NEURAL_NETWORK.py`, `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/IMPORTS.py`, `.gitignore`, `AI_USE.md`
+
+### #106 · 2026-12-04 16:19 · 📊 Data & Modeling
+
+**Query**
+> I will be reruning on mine now what is your prelim results ?
+
+**Answer**
+- Cache test (6-network grid, 6M): first run trained and saved both run files (36 cache entries, ~0.2 MB); it then froze while exporting a chart at 16:05, at the same time as the user's run was exporting charts, so the cached second run and the redraw were not measured. Test stopped.
+- Side effect: the test overwrote `ROC_Neural_network_6M_test_fit_train.*` and the 6M run files with its 6-network results; the user's rerun replaces them.
+- The user's full run (old code, finished 16:16, ~27 min): with fit on train and asinh data, the neural network beats the logistic regression on test AP and ROC AUC in 11 of 12 horizon / set cases (e.g. PAPER_FULL 6M AP 0.123 vs 0.092); FULL 24M is the exception (AP 0.070 vs 0.078).
+
+**Files changed:** `AI_USE.md`
+
+### #107 · 2026-12-04 16:28 · 📚 Explanation
+
+**Query**
+> so far takes same amount of time
+
+**Answer**
+- Expected: the cache was empty (only the test's 6 points), so this run trains every network and stores the results; only later runs read them back.
+- Checked during the run: 1,635 of the 5,616 grid results (234 × 3 sets × 2 data × 4 horizons) already cached (8.7 MB); 6M run files saved at 16:24 / 16:27.
+- Next run with unchanged data and settings should skip the grid search; only the 2 refits per set and the charts remain.
+
+**Files changed:** `AI_USE.md`
+
+### #108 · 2026-12-04 18:07 · 📝 Documentation / Writing
+
+**Query**
+> Add a mermaid workflow like for Logistic but for NN
+
+**Answer**
+- Wrote DOCUMENTATION/NEURAL_NETWORK_FLOW.md in the same style as the logistic one: horizon and asinh / winsorized loops, `AUTO_NEURAL_NETWORK` (load, `Prep_Data`, parallel grid with the disk cache, best g by validation AP, refits on train and train + valid at the best epoch, test scores), saving runs, `Draw_Results`, and `NEURAL_NETWORK_REDRAW`.
+- Separate block for the early-stopping loop inside `NN_Classifier.fit`, plus a "Reading it" section (grid, early stopping, refits, parallel, cache / `CACHE_VERSION`, saved runs, the `__main__` import).
+- Checked that the chart renders with Mermaid 11 in the browser (31 boxes, 3 groups, no errors).
+
+**Files changed:** `DOCUMENTATION/NEURAL_NETWORK_FLOW.md`, `AI_USE.md`

@@ -1,7 +1,8 @@
 #Config file for all sharable variables
-from sklearn.model_selection import ParameterGrid
+
 
 from IMPORTS import *
+
 
 #File paths
 PROJECT_ROOT:Final = pathlib.Path(__file__).parent.parent.parent
@@ -16,6 +17,11 @@ VISUALIZATIONS:Final = RESULTS/ "Visualizations"
 HTML_DIR = VISUALIZATIONS / "HTML"
 SVG_DIR = VISUALIZATIONS / "SVG"
 PNG_DIR = VISUALIZATIONS / "PNG"
+TABLES_DIR:Final = RESULTS / "Tables"
+#Saved model outputs (scores, test probabilities) per run, to redraw charts / tables without training
+RUNS_DIR:Final = RESULTS / "Runs"
+#Disk cache of the neural network grid search (safe to delete: it is rebuilt on the next run)
+CACHE_DIR:Final = SUPPORT_FILES / "Cache"
 SPLIT_DATA_DIR:Final = DATA_DIR / "Split Data"
 LOGISTIC_REGRESSION_DIR:Final = SPLIT_DATA_DIR / "Logistic Regression"
 SVM_DIR:Final = SPLIT_DATA_DIR / "SVM"
@@ -50,7 +56,7 @@ MODEL_PATH:Final ={
 SEED:Final = 0
 
 #Prediction horizons (months) for the exit labels EXIT_<h>M
-HORIZONS:Final = [3, 6, 9,12, 15, 18, 21, 24]
+HORIZONS:Final = [6,12, 18, 24]
 EXIT_FLAGS:Final = [f"EXIT_{HORIZON}M" for HORIZON in HORIZONS]
 #EXIT_<h>M marks the row h months before the event; if that month has no row, the latest earlier row is used, at most this many months earlier
 MARKER_TOLERANCE_M:Final = 3
@@ -69,6 +75,9 @@ file_paths = [PROJECT_ROOT,
               HTML_DIR,
               SVG_DIR,
               PNG_DIR,
+              TABLES_DIR,
+              RUNS_DIR,
+              CACHE_DIR,
               SPLIT_DATA_DIR,
               LOGISTIC_REGRESSION_DIR,
               SVM_DIR,
@@ -82,6 +91,35 @@ def dir_make():
 
 
 dir_make()
+
+#Visual folders: <file type>/<chart type>/<max gap>/<horizon>, e.g. PNG/ROC/12_MAX_GAP/3M
+#Charts that are not tied to one horizon (histograms, comparisons across horizons) stop at the max gap folder
+VISUAL_TYPE_DIRS:Final = {"HTML": HTML_DIR, "SVG": SVG_DIR, "PNG": PNG_DIR}
+CHART_DIRS:Final = {
+    "HISTOGRAM": "Histogram",
+    "ROC": "ROC",
+    "PR": "Precision_Recall",
+    "WINSOR": "Winsor_Comparison",
+}
+
+#Feature sets compared: key in RESULTS -> (curve label, Prep_Data key of x, key of y; {} = train / valid / test)
+#   PAPER: paper ratios, every row where they are complete
+#   FULL: all ratios, rows where all of them are complete (fewer rows)
+#   PAPER_FULL: paper ratios on the FULL rows, so FULL vs PAPER_FULL isolates the value of the extra ratios from the change of sample
+FEATURE_SETS:Final = {
+    "PAPER": ("Paper ratios", "{}_df_paper_x", "{}_df_paper_y"),
+    "FULL": ("All ratios", "{}_df_x", "{}_df_y"),
+    "PAPER_FULL": ("Paper ratios (all-ratios sample)", "{}_df_x_paper_full", "{}_df_y_paper_full"),
+}
+#Data the final models are fit on before scoring on test; key = suffix in RESULTS
+FITS:Final = {"train": "TRAIN", "train + valid": "TRAIN_VALID"}
+
+def Visual_Dir(file_type:str, chart:str, horizon:int|None = None, max_gap:int = MAX_GAP_MONTHS) -> pathlib.Path:
+    path = VISUAL_TYPE_DIRS[file_type] / CHART_DIRS[chart] / f"{max_gap}_MAX_GAP"
+    if horizon is not None:
+        path = path / f"{horizon}M"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 PARQUET_NAMES:Final = {
     "Balance Sheet": "Balance_Sheet.parquet",
@@ -177,3 +215,36 @@ GRID_LOGISTIC:Final = ParameterGrid({
     "l1_ratio":l1_ratio,
     "class_weight":Class_weights
 })
+
+#Neural Network
+ONE_LAYER_NETWORK:Final = [(2**x,) for x in range(0,7)]
+TWO_LAYER_NETWORK = [(2**x,int(2**x/2)) for x in range(1,8)] + [(2**x,)*2 for x in range(0,7)]
+THREE_LAYER_NETWORK = [(2**x, int(2**x/2), int(2**x/2)) for x in range(1,7)] + [(2**x, int(2**x/2), int(2**x/4))for x in range(2,7)] + [(2**x,)*3 for x in range(0,7)]
+FOUR_LAYER_NETWORK = [((2**x, int(2**x/2), int(2**x/2),int(2**x/2) ))for x in range(1,7)] + [(2**x, int(2**x/2), int(2**x/4), int(2**x/8))for x in range(3,7)]+ [(2**x, int(2**x/2), int(2**x/4), int(2**x/4))for x in range(2,7)] + [(2**x,)*4 for x in range(0,7)]
+FIVE_LAYER_NETWORK = [((2**x, int(2**x/2), int(2**x/2),int(2**x/2), int(2**x/2)  ))for x in range(1,7)] + [(2**x, int(2**x/2), int(2**x/4), int(2**x/8),int(2**x/16))for x in range(4,7)] + [(2**x, int(2**x/2), int(2**x/4), int(2**x/8),int(2**x/8))for x in range(3,7)]+[(2**x, int(2**x/2), int(2**x/4), int(2**x/4),int(2**x/4))for x in range(2,7)] + [(2**x,)*5 for x in range(0,7)]
+LAYERS_NEURAL_NETWORK:Final = ONE_LAYER_NETWORK +TWO_LAYER_NETWORK +THREE_LAYER_NETWORK#+FOUR_LAYER_NETWORK+FIVE_LAYER_NETWORK
+
+ACTIVATION_PER_LAYER:Final = [nn.CELU, nn.Tanh, nn.Sigmoid]
+LEARNING_RATES: Final = [1e-3]
+BATCH_SIZES: Final = [128,256]
+
+#Early stopping: train at most MAX_EPOCHS epochs, stop after EARLY_STOP_PATIENCE epochs without a better validation AP,
+#keep the weights of the best epoch (the number of epochs is chosen by validation, so it is not in the grid)
+MAX_EPOCHS:Final = 100
+EARLY_STOP_PATIENCE:Final = 10
+#Grid fits run in parallel, one per CPU core: -1 = all cores of whatever machine runs it, 1 = one fit at a time
+N_JOBS:Final = -1
+#Grid results are cached on disk and reused when the data, the settings and Grid_Point are unchanged
+#The cache does not see changes inside Net / NN_Classifier: raise CACHE_VERSION after changing them to retrain everything
+CACHE_VERSION:Final = 1
+
+NEURAL_GRID = ParameterGrid({
+    "layers": LAYERS_NEURAL_NETWORK,
+    "lr": LEARNING_RATES,
+    "batch_size": BATCH_SIZES,
+    "activations": ACTIVATION_PER_LAYER,
+})
+
+if __name__ == "__main__":
+    l = [x.values() for x in NEURAL_GRID]
+    print(len(l))

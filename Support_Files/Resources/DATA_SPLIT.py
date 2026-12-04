@@ -90,8 +90,11 @@ def Split_Data(keep: list = DELIST_KEEP) -> None:
         Write_Horizon(sets, h)
         print(f"{h}M: " + " | ".join(f"{name} {d.height} rows, {d['OUTPUT'].sum()} positive" for name, d in sets.items()))
 
-def Prep_Data(df_dict):
-    train_df, valid_df, test_df = df_dict["TRAIN"], df_dict["VALID"], df_dict["TEST"]
+def Prep_Data(df_dict:dict, winsor:bool = False)-> dict:
+    if winsor:
+        train_df, valid_df, test_df = df_dict["TRAIN_WINSOR"], df_dict["VALID_WINSOR"], df_dict["TEST_WINSOR"]
+    else:
+        train_df, valid_df, test_df = df_dict["TRAIN"], df_dict["VALID"], df_dict["TEST"]
 
     #Keep only with full entries
     train_df_paper = train_df.select(*RATIOS_PAPER,"OUTPUT").drop_nulls()
@@ -103,6 +106,11 @@ def Prep_Data(df_dict):
     valid_df_full = valid_df.select(*RATIOS, "OUTPUT").drop_nulls()
     test_df_full = test_df.select(*RATIOS, "OUTPUT").drop_nulls()
 
+    #Common paper full ratio universe
+    train_df_full_paper = train_df_full.select(*RATIOS_PAPER, "OUTPUT")
+    valid_df_full_paper = valid_df_full.select(*RATIOS_PAPER, "OUTPUT")
+    test_df_full_paper = test_df_full.select(*RATIOS_PAPER, "OUTPUT")
+
     train_df_paper_x, train_df_paper_y = (train_df_paper.select(*RATIOS_PAPER)).to_numpy(), (train_df_paper["OUTPUT"]).to_numpy()
     valid_df_paper_x, valid_df_paper_y = (valid_df_paper.select(*RATIOS_PAPER)).to_numpy(), (valid_df_paper["OUTPUT"]).to_numpy()
     test_df_paper_x, test_df_paper_y = (test_df_paper.select(*RATIOS_PAPER)).to_numpy(), (test_df_paper["OUTPUT"]).to_numpy()
@@ -111,9 +119,14 @@ def Prep_Data(df_dict):
     valid_df_x, valid_df_y = (valid_df_full.select(*RATIOS)).to_numpy(), (valid_df_full["OUTPUT"]).to_numpy()
     test_df_x, test_df_y = (test_df_full.select(*RATIOS)).to_numpy(), (test_df_full["OUTPUT"]).to_numpy()
 
+    train_df_x_paper_full, train_df_y_paper_full = (train_df_full_paper.select(*RATIOS_PAPER)).to_numpy(), (train_df_full_paper["OUTPUT"]).to_numpy()
+    valid_df_x_paper_full, valid_df_y_paper_full = (valid_df_full_paper.select(*RATIOS_PAPER)).to_numpy(), (valid_df_full_paper["OUTPUT"]).to_numpy()
+    test_df_x_paper_full, test_df_y_paper_full = (test_df_full_paper.select(*RATIOS_PAPER)).to_numpy(), (test_df_full_paper["OUTPUT"]).to_numpy()
+
     #STATS: rows, bankrupt rows (OUTPUT == 1) and bankrupt share per set
     stats = {"FULL": {"train": train_df_y, "valid": valid_df_y, "test": test_df_y},
-             "PAPER": {"train": train_df_paper_y, "valid": valid_df_paper_y, "test": test_df_paper_y}}
+             "PAPER": {"train": train_df_paper_y, "valid": valid_df_paper_y, "test": test_df_paper_y},
+             "PAPER_FULL": {"train": train_df_y_paper_full, "valid": valid_df_y_paper_full, "test": test_df_y_paper_full}}
     for set_name, ys in stats.items():
         for name, y in ys.items():
             total = y.shape[0]
@@ -135,7 +148,13 @@ def Prep_Data(df_dict):
         "valid_df_y": valid_df_y,
         "test_df_x": test_df_x,
         "test_df_y": test_df_y,
-        "stats": stats
+        "stats": stats,
+        "train_df_x_paper_full": train_df_x_paper_full,
+        "train_df_y_paper_full": train_df_y_paper_full,
+        "valid_df_x_paper_full": valid_df_x_paper_full,
+        "valid_df_y_paper_full": valid_df_y_paper_full,
+        "test_df_x_paper_full": test_df_x_paper_full,
+        "test_df_y_paper_full": test_df_y_paper_full,
     }
 
 if "__main__" == __name__:
