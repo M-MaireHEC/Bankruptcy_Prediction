@@ -28,3 +28,4 @@ from skorch import NeuralNetBinaryClassifier
 import copy
 from joblib import Parallel, delayed, Memory
 import pickle
+import xgboost as xgb

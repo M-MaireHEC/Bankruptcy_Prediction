@@ -245,6 +245,29 @@ NEURAL_GRID = ParameterGrid({
     "activations": ACTIVATION_PER_LAYER,
 })
 
+#XGBoost Hyper-Parameters
+#Early stopping, as for the neural network: add trees up to MAX_TREES_XGB, stop after EARLY_STOP_PATIENCE_XGB trees
+#without a better validation AP, keep the best number of trees (so n_estimators is chosen by validation, not in the grid)
+MAX_TREES_XGB:Final = 2000
+EARLY_STOP_PATIENCE_XGB:Final = 50
+#Tree depth: with ~10 ratios and ~10k rows, depth 2-8 covers simple to complex interactions (depth 0 is not a valid depth)
+MAX_DEPTH_XGB:Final = [2, 4, 6, 8]
+#Step size per tree: smaller = more trees needed (1e-3 would need tens of thousands of trees)
+LEARNING_RATES_XGB:Final = [0.01, 0.05, 0.1]
+#L1 penalty on the leaf weights (0 = none; inf is not allowed)
+REG_ALPHA_XGB:Final = [0, 0.1, 1, 10]
+#"balanced" -> scale_pos_weight = negatives / positives in the training rows, like class_weight="balanced" for the logistic
+CLASS_WEIGHTS_XGB:Final = [None, "balanced"]
+
+GRID_XGB:Final = ParameterGrid({
+    "max_depth": MAX_DEPTH_XGB,
+    "learning_rate": LEARNING_RATES_XGB,
+    "reg_alpha": REG_ALPHA_XGB,
+    "class_weight": CLASS_WEIGHTS_XGB,
+})
+#Raise after changing XGB_Fit / XGB_Model in XGB.py so cached grid results are not reused
+CACHE_VERSION_XGB:Final = 1
+
 if __name__ == "__main__":
     l = [x.values() for x in NEURAL_GRID]
     print(len(l))

@@ -39,9 +39,11 @@ def Load_Data_Split(model:str, max_gap = MAX_GAP_MONTHS, horizon:int = 3) -> dic
     result_df = {}
 
     model_path = MODEL_PATH[model]
+    #Files that do not exist are skipped (the XGBoost folder has no _winsor files: trees do not need them)
     for key in names.keys():
-        df = pl.read_parquet(f"{model_path}/{names[key]}")
-        result_df[key] = df
+        path = model_path/names[key]
+        if path.exists():
+            result_df[key] = pl.read_parquet(path)
     return result_df
 
 

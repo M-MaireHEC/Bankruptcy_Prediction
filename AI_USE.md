@@ -131,6 +131,9 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 106 | 2026-12-04 16:19 | 📊 Data & Modeling | Preliminary results: cache test status and first full NN run vs logistic regression |
 | 107 | 2026-12-04 16:28 | 📚 Explanation | First run with the cache takes the same time: it fills the cache; the next run is the fast one |
 | 108 | 2026-12-04 18:07 | 📝 Documentation / Writing | Mermaid flowchart of NEURAL_NETWORK.py (NEURAL_NETWORK_FLOW.md) |
+| 109 | 2026-12-04 18:55 | ✨ Feature / Implementation | XGBoost pipeline (XGB.py) built like the NN: early stopping on trees, parallel grid, cache, saved runs |
+| 110 | 2026-12-04 19:00 | 📊 Data & Modeling | XGBoost first full run: 132 s for 4 horizons; scores vs neural network and logistic regression |
+| 111 | 2026-12-04 19:09 | 📝 Documentation / Writing | Mermaid workflow chart for the XGBoost pipeline (XGB_FLOW.md) |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -1502,3 +1505,41 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Checked that the chart renders with Mermaid 11 in the browser (31 boxes, 3 groups, no errors).
 
 **Files changed:** `DOCUMENTATION/NEURAL_NETWORK_FLOW.md`, `AI_USE.md`
+
+### #109 · 2026-12-04 18:55 · ✨ Feature / Implementation
+
+**Query**
+> can you please finish the pipeline for XGB ?
+
+**Answer**
+- Found `GRID_XGB` broke CONFIG.py on import (`early_stopping_rounds: 10` not in a list), which also stopped the logistic and NN scripts. Other grid values could not work: depth 0–100, `n_estimators` 0, learning rate 1e-3 with ≤100 trees, `reg_alpha` inf.
+- New grid (96 points): depth 2/4/6/8, learning rate 0.01/0.05/0.1, `reg_alpha` 0/0.1/1/10, class weight None / balanced (`scale_pos_weight`). Number of trees chosen by early stopping (cap 2,000, patience 50) instead of the grid. `CACHE_VERSION_XGB` added.
+- XGB.py rewritten in the NN structure: `XGB_Model`, `XGB_Fit` (early stopping on valid, cached), parallel `Fit_Set`, `AUTO_XGB`, `XGB_HANDLER`, `XGB_REDRAW`, saved runs. Reads the XGBoost split files (raw ratios); no winsorized run, since trees depend only on the order of values.
+- Tools.Load_Data_Split skips split files that do not exist (XGBoost has no `_winsor` files). `Results_Table` takes the DATA label from the output ("Raw" for XGBoost).
+
+**Files changed:** `Support_Files/Resources/XGB.py`, `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/Tools.py`, `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `AI_USE.md`
+
+### #110 · 2026-12-04 19:00 · 📊 Data & Modeling
+
+**Query**
+> [No new user message: background run of XGB.py finished; results reported for the previous request "can you please finish the pipeline for XGB ?"]
+
+**Answer**
+- XGB.py run as a script (like the user does) finished without errors in 132 s for horizons 6/12/18/24 (96 grid models per feature set in 2–5 s with the parallel workers); run files, curves and `XGBoost_test_scores_12_MAX_GAP.csv` written.
+- Test scores (fit on train): XGBoost is close to the neural network and mostly above the logistic regression, e.g. FULL 6M AP 0.134 (NN 0.144, LR 0.142); best on FULL 24M (AP 0.096 vs 0.070 / 0.078).
+- Early stopping picked 12–194 trees, far below the 2,000 cap; the chosen settings vary by horizon and set (depth 2–8, both class weightings).
+
+**Files changed:** `AI_USE.md` (plus XGBoost figures, table and run files)
+
+### #111 · 2026-12-04 19:09 · 📝 Documentation / Writing
+
+**Query**
+> Add a mermaid workflow for XGB too
+
+**Answer**
+- Wrote `DOCUMENTATION/XGB_FLOW.md`, matching the logistic regression and neural network charts: XGB_HANDLER loops over the horizons (no winsor loop, raw ratios only), then AUTO_XGB (load, Prep_Data, parallel grid with the disk-cache check, best settings by validation AP, refits on train and train + valid with the best tree count, test scores), saving the run, Draw_Results (ROC/PR plus CSV table) and the XGB_REDRAW entry.
+- A separate block shows early stopping inside XGB_Fit: trees are added one at a time up to 2,000, and training stops after 50 trees without a better validation AUC-PR.
+- A "Reading it" section explains the grid (96 points), raw-only data, the refits, the parallel runs, the cache and the saved runs.
+- Checked the render with Mermaid 11: no errors, 30 boxes, 3 groups.
+
+**Files changed:** `DOCUMENTATION/XGB_FLOW.md`, `AI_USE.md`

@@ -133,7 +133,9 @@ def Results_Table(result:dict) -> pl.DataFrame:
         for set_name in FEATURE_SETS:
             for fit, suffix in FITS.items():
                 scores = output["RESULTS"][f"{set_name}_{suffix}"]
-                rows.append({"HORIZON": horizon, "DATA": "Winsorized" if winsor else "Asinh", "SET": set_name, "FIT": fit,
+                #DATA: label given by the model's output if any (XGBoost: "Raw"), otherwise asinh / winsorized
+                data = output.get("DATA", "Winsorized" if winsor else "Asinh")
+                rows.append({"HORIZON": horizon, "DATA": data, "SET": set_name, "FIT": fit,
                              "TEST_PRECISION": scores["PRECISION"], "TEST_ROC": scores["ROC"],
                              "VALID_PRECISION": scores["VALID_PRECISION"], "VALID_ROC": scores["VALID_ROC"],
                              "TEST_ROWS": len(output["STATS"][set_name]["test"]),
