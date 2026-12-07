@@ -1,4 +1,6 @@
 from IMPORTS import *
+from CONFIG import ADD_MARKET_CAP
+
 
 #Compute financial ratios
 def Compute_Ratios(df:pl.DataFrame) -> pl.DataFrame:
@@ -14,8 +16,11 @@ def Compute_Ratios(df:pl.DataFrame) -> pl.DataFrame:
     df = DPS(df = df)
     return df
 
-RATIOS:Final = ["ROA","CURRENT_RATIO","SOLVENCY_RATIO","ROE","ASSETS_TURNOVER","INVENTORY_TURNOVER","GROSS_MARGIN","BVPS","EPS","DPS"]
-RATIOS_PAPER:Final = ["ROA","CURRENT_RATIO","SOLVENCY_RATIO"]
+RATIOS = ["ROA","CURRENT_RATIO","SOLVENCY_RATIO","ROE","ASSETS_TURNOVER","INVENTORY_TURNOVER","GROSS_MARGIN","BVPS","EPS","DPS"]
+RATIOS_PAPER = ["ROA","CURRENT_RATIO","SOLVENCY_RATIO"]
+if ADD_MARKET_CAP:
+    RATIOS.append("CAP")
+    RATIOS_PAPER.append("CAP")
 
 #Compute ROA
 def ROA(df:pl.DataFrame) -> pl.DataFrame:

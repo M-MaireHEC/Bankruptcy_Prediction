@@ -1,7 +1,7 @@
 #Cleaner of the raw files
 from IMPORTS import *
 from CONFIG import NON_NEGATIVE_ASSETS, DATES_COL, PARQUET_DIR, PARQUET_NAMES, DELIST_CODES, MAX_GAP_MONTHS, HORIZONS, LAG_MONTH, QUARTERS, JOIN_LIST
-from CONFIG import CLEAN_DATA_DIR, CRSP_DELIST_CODES, CRSP_DELIST_ACTIONS, CRSP_PRIORITY_REASONS, DISTRESS_PRIORITY, CRSP_SEVERITY, LINK_PRIMARY, LINK_TYPES, EXIT_FLAGS, MARKER_TOLERANCE_M
+from CONFIG import CLEAN_DATA_DIR, CRSP_DELIST_CODES, CRSP_DELIST_ACTIONS, CRSP_PRIORITY_REASONS, DISTRESS_PRIORITY, CRSP_SEVERITY, LINK_PRIMARY, LINK_TYPES, EXIT_FLAGS, MARKER_TOLERANCE_M, CAPS
 from STANDARD_NAMES import STANDARD_NAMES
 from RATIOS import Compute_Ratios, RATIOS
 
@@ -222,12 +222,21 @@ def Redating_All(df:pl.DataFrame) -> pl.DataFrame:
     df = df.with_columns([pl.col(c).dt.month_end() for c in DATES_COL if c in df.columns])
     return df
 
+def Define_Market_Cap_Quarterlies(df: pl.DataFrame) -> pl.DataFrame:
+    mv = pl.coalesce("MARKET_VALUE_Q", pl.col("PRICE_CLOSE_Q") * pl.col("SHARES_OUTSTANDING_Q"))
+    expr = None
+    for name, b in CAPS.items():
+        cond = mv.is_between(b["LOW"], b["HIGH"], closed="left")
+        expr = pl.when(cond).then(pl.lit(b["NUM"])) if expr is None else expr.when(cond).then(pl.lit(b["NUM"]))
+    return df.with_columns(expr.otherwise(None).alias("CAP"))
+
 
 #Financials DataFrame with RET and Delistings
 def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFrame:
     #Get quarterlies
     Quarterly_df = Pre_clean("Quarterly")
     Quarterly_df = Redating_Quarterlies(Quarterly_df)
+    Quarterly_df = Define_Market_Cap_Quarterlies(Quarterly_df)
 
     #Get Link table
     Link_DF = Pre_clean("Link Table")

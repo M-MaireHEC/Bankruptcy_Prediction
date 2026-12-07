@@ -52,6 +52,8 @@ MODEL_PATH:Final ={
 
 }
 
+ADD_MARKET_CAP:Final = True
+
 #SEED
 SEED:Final = 0
 
@@ -135,6 +137,34 @@ PARQUET_NAMES:Final = {
     "Yields": "T10Y2Y",
     "Info":"INFO.parquet",
 
+}
+
+CAPS:Final = {
+    "NANO":{
+        "LOW":0,
+        "HIGH":50,
+        "NUM":1
+    },
+    "MICRO":{
+        "LOW": 50,
+        "HIGH":250,
+        "NUM":2
+    },
+    "SMALL":{
+        "LOW":250,
+        "HIGH":2000,
+        "NUM":3
+    },
+    "MEDIUM":{
+        "LOW":2000,
+        "HIGH":10000,
+        "NUM":4
+    },
+    "LARGE":{
+        "LOW":10000,
+        "HIGH":np.inf,
+        "NUM":5
+    }
 }
 
 QUARTERS:Final = {

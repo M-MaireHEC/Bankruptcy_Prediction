@@ -134,6 +134,10 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 109 | 2026-12-04 18:55 | ✨ Feature / Implementation | XGBoost pipeline (XGB.py) built like the NN: early stopping on trees, parallel grid, cache, saved runs |
 | 110 | 2026-12-04 19:00 | 📊 Data & Modeling | XGBoost first full run: 132 s for 4 horizons; scores vs neural network and logistic regression |
 | 111 | 2026-12-04 19:09 | 📝 Documentation / Writing | Mermaid workflow chart for the XGBoost pipeline (XGB_FLOW.md) |
+| 112 | 2026-12-07 15:12 | 📚 Explanation | How to build one chained when/then from a dict in Polars (market-cap buckets from CAPS) |
+| 113 | 2026-12-07 15:53 | 🐛 Debugging | MARKET_CAP mixes 1 with names (only first branch uses NUM); 70% nulls because MKVALTQ is empty before ~2006 |
+| 114 | 2026-12-07 15:58 | 🐛 Debugging | MARKET_CAP fixes (NUM in both branches, price x shares fallback) checked: Int32 1-5, nulls 70% -> 9% |
+| 115 | 2026-12-07 16:08 | 🐛 Debugging | DATA_SPLIT ColumnNotFoundError MARKET_CAP: RATIOS.py still used the old name after the rename to CAP |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -1543,3 +1547,60 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Checked the render with Mermaid 11: no errors, 30 boxes, 3 groups.
 
 **Files changed:** `DOCUMENTATION/XGB_FLOW.md`, `AI_USE.md`
+
+### #112 · 2026-12-07 15:12 · 📚 Explanation
+
+**Query**
+> can you please tell once more how you did to have a repeated expression for polars? def Define_Market_Cap_Quarterlies(df:pl.DataFrame) -> pl.DataFrame:
+>     df = df.with_columns(pl.when(pl.col("MARKET_VALUE_Q").is_in(q["LOW"],q["HIGH"]).then(pl.lit(q))) for q in CAPS.key())
+>     return df
+
+**Answer**
+- The repeated expression is the loop already used in `Redating_Quarterlies` (Data_Cleaner.py line 203-207): start with `expr = None`, the first pass builds `pl.when(cond).then(...)`, later passes chain `expr.when(cond).then(...)`, then one `.otherwise(None).alias(...)` and a single `with_columns`.
+- Problems in the draft: `CAPS.key()` should be `CAPS.items()` (q was the key string, so `q["LOW"]` fails); `is_in` checks list membership, the range test is `is_between(LOW, HIGH, closed="left")`; `.then` sat inside `is_in(...)`; a generator of separate when/then makes several columns with the same name instead of one.
+- One-line alternative: `pl.coalesce([pl.when(...).then(pl.lit(name)) for name, b in CAPS.items()])`.
+- Polars 2.2 also has `bin_intervals` (experimental; `cut` is deprecated), but it puts negative values in NANO, while when/then leaves them null.
+- Tested all three on sample values in the project venv: same buckets; 50 goes to MICRO and 10000 to LARGE with closed="left".
+
+**Files changed:** `AI_USE.md`
+
+### #113 · 2026-12-07 15:53 · 🐛 Debugging
+
+**Query**
+> I have changed to put the lit NUM but I have a strange result : (pasted describe() of MARKET_CAP: dtype str, count 375340, null_count 871219, min "1", max "SMALL")
+
+**Answer**
+- Mixed values: in `Define_Market_Cap_Quarterlies` only the first branch (`pl.when(...)`) was switched to `pl.lit(b["NUM"])`; the chained branch still uses `pl.lit(name)`. NANO gives 1, the others give "MICRO"... so Polars casts the column to String ("1" < "SMALL" in text order). Fix: `b["NUM"]` in both branches.
+- Nulls (70%): checked the raw quarterly parquet. Compustat `MKVALTQ` (MARKET_VALUE_Q) is fully empty up to at least 2004 and about 16% empty from 2007 on; 781,145 rows have it missing while `PRCCQ * CSHOQ` is present.
+- Where both exist, MKVALTQ / (PRCCQ * CSHOQ) is 1.0 (5th to 95th percentile), so price x shares is the same measure (in $ millions) and is ~95% filled from 1971.
+- Suggested: bucket on `pl.coalesce("MARKET_VALUE_Q", PRICE_CLOSE_Q * SHARES_OUTSTANDING_Q)`. Not applied yet; offered to the user.
+
+**Files changed:** `AI_USE.md`
+
+### #114 · 2026-12-07 15:58 · 🐛 Debugging
+
+**Query**
+> Yes, apply both
+
+**Answer**
+- Both fixes were already in `Define_Market_Cap_Quarterlies` (the user applied them before I edited): `b["NUM"]` in both branches, and bucketing on `pl.coalesce("MARKET_VALUE_Q", PRICE_CLOSE_Q * SHARES_OUTSTANDING_Q)`. I left the code as it was.
+- Checked by running `Pre_clean("Quarterly")` -> `Redating_Quarterlies` -> `Define_Market_Cap_Quarterlies`: MARKET_CAP is Int32, values 1-5, 1,265,333 rows.
+- Nulls went from 70% to 9% (113,588 rows); every remaining null has neither MKVALTQ nor price x shares (no negatives). Nulls are high only before ~1972 (96% in 1965, 55% in 1970), 4-9% afterwards.
+- Buckets: NANO 27.8%, MICRO 24.0%, SMALL 24.6%, MEDIUM 9.7%, LARGE 4.9%.
+- The full `build()` was not rerun.
+
+**Files changed:** `AI_USE.md`
+
+### #115 · 2026-12-07 16:08 · 🐛 Debugging
+
+**Query**
+> (pasted traceback, condensed) Running `DATA_SPLIT.py` fails in `Split_Data` with `polars.exceptions.ColumnNotFoundError: unable to find column "MARKET_CAP"`; the listed columns of `master_12.parquet` include `CAP`.
+
+**Answer**
+- Cause: the bucket column was renamed to `CAP` in `Define_Market_Cap_Quarterlies` and `master_12.parquet` was rebuilt with it, but `RATIOS.py` still appended `"MARKET_CAP"` to `RATIOS` and `RATIOS_PAPER`, so `select(*RATIOS)` asked for a missing column.
+- Fix: `RATIOS.py` now appends `"CAP"`; removed the extra `"CAP"` from the `select` in `Split_Data` (it would be selected twice once it is in RATIOS, and `Model_Data` only keeps RATIOS anyway).
+- Reran `DATA_SPLIT.py`: works in 16 s (12M: train 15,471 rows / 1,331 positive, valid 7,720 / 329, test 7,729 / 302).
+- Checked the 12M train files: XGBoost file has `CAP` (Int32 1-5, 157 nulls); LR/SVM/NN files have asinh(CAP) plus `CAP_LOW`/`CAP_HIGH` (always 0) and `CAP_MISSING`.
+- Note: CAP is used as a number 1-5, so linear models assume equal steps between size classes.
+
+**Files changed:** `Support_Files/Resources/RATIOS.py`, `Support_Files/Resources/DATA_SPLIT.py`, `AI_USE.md` (plus the regenerated model input parquet files)
