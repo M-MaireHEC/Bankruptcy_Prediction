@@ -138,6 +138,40 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 113 | 2026-12-07 15:53 | 🐛 Debugging | MARKET_CAP mixes 1 with names (only first branch uses NUM); 70% nulls because MKVALTQ is empty before ~2006 |
 | 114 | 2026-12-07 15:58 | 🐛 Debugging | MARKET_CAP fixes (NUM in both branches, price x shares fallback) checked: Int32 1-5, nulls 70% -> 9% |
 | 115 | 2026-12-07 16:08 | 🐛 Debugging | DATA_SPLIT ColumnNotFoundError MARKET_CAP: RATIOS.py still used the old name after the rename to CAP |
+| 112 | 2026-12-07 09:44 | 💡 Opinion / Advice | Which metric to pick models on given many false positives: AP vs MCC, F-beta, Brier/log-loss |
+| 113 | 2026-12-07 09:49 | 📚 Explanation | Role of MCC / F-beta when AP already picks hyper-parameters: choosing and reporting the cut-off |
+| 114 | 2026-12-07 09:52 | 📚 Explanation | Decision tree: AP picks the model (MCC/F-beta only as tie-break), then F-beta/MCC pick the cut-off |
+| 115 | 2026-12-07 09:55 | 📚 Explanation | How a paired bootstrap of validation AP decides whether two models are tied |
+| 116 | 2026-12-07 09:58 | 📊 Data & Modeling | Checked saved grid results: top validation APs are within noise in almost every run, so the tie-break would nearly always fire |
+| 117 | 2026-12-07 10:02 | ✨ Feature / Implementation | Top-set model selection (paired bootstrap of validation AP, MCC tie-break and cut-off) + FP/FN columns in the result tables |
+| 118 | 2026-12-07 10:34 | 📊 Data & Modeling | Neural network and logistic reruns finished with the new selection and FP/FN columns |
+| 119 | 2026-12-07 21:26 | 💡 Opinion / Advice | Ideas to raise precision: firm-month hazard sample, market variables, distressed-delisting labels, unused flags/missingness |
+| 120 | 2026-12-07 21:32 | 📚 Explanation | Detailed explanation of the firm-quarter hazard sample, distressed-delisting labels and missing-data handling |
+| 121 | 2026-12-07 21:39 | 💡 Opinion / Advice | Implementation plan with code for distress-delisting labels (3) and missing-data handling (4), not applied yet |
+| 122 | 2026-12-07 21:44 | ✨ Feature / Implementation | Applied distress-delisting label schemes (NARROW/BROAD), gap-keeping Prep_Data with flags, FP-by-reason tables, capped forward-fill, FILING_GAP |
+| 123 | 2026-12-07 23:10 | 📊 Data & Modeling | Why points 3/4 gave no real gain; tests show firm-quarter training + market variables lifts test AP ~40% |
+| 124 | 2026-12-08 10:14 | 📚 Explanation | How Polars .log() handles nulls (null in → null out; 0 → -inf; negative → NaN) |
+| 125 | 2026-12-08 10:16 | 🔍 Code Review | Reviewed Shifter/GEOM_RET: frame is quarterly so shifts are 3x too long; GEOM_RET has no shift, wrong units, typo, not called |
+| 126 | 2026-12-08 10:22 | 🐛 Debugging | Showed forward fill doesn't add rows (Shifter still 3x too long); rewrote GEOM_RET on monthly returns and wired it into build |
+| 127 | 2026-12-08 10:25 | 🐛 Debugging | Fixed Shifter (quarter lags + gap check); winsorizing is already train-fit 1/99% in DATA_SPLIT, but new columns never reach the models |
+| 128 | 2026-12-08 10:27 | ✨ Feature / Implementation | Wired lagged ratios + geometric returns through DATA_SPLIT as a new LAGS feature set (asinh/flags/winsor fit on train) |
+| 129 | 2026-12-08 10:29 | 💡 Opinion / Advice | GPU support: benchmarked XGBoost on the RTX 3070; no gain over 16 parallel CPU workers at current size, torch is a CPU build |
+| 130 | 2026-12-08 10:41 | ⚙️ Setup & Config | Installed torch 2.15.0+cu134; added USE_GPU/DEVICE/GPU_N_JOBS; XGBoost + neural network train on GPU. GPU uses more CPU time per fit, fewer workers is what cools the CPU |
+| 131 | 2026-12-08 10:48 | ⚙️ Setup & Config | Network back on CPU: per-model DEVICE_XGB (GPU) / DEVICE_NEURAL (CPU), grid workers capped by LIMIT_CPU_LOAD/QUIET_N_JOBS=2 |
+| 132 | 2026-12-08 11:35 | 📚 Explanation | Worker count: config gives 2 grid workers per model (LIMIT_CPU_LOAD); no Python run active at the moment |
+| 133 | 2026-12-08 11:37 | 📚 Explanation | LIMIT_CPU_LOAD=False restores all-core workers only; XGBoost stays on GPU unless USE_GPU=False too (16 GPU workers risk 8 GB memory) |
+| 134 | 2026-12-08 11:39 | 🐛 Debugging | 10% CPU was the logistic phase (a sequential loop, never used workers); parallelizing it was slower (253-273s vs 156s), so kept sequential |
+| 135 | 2026-12-08 13:00 | 🐛 Debugging | Logistic run not stuck but crawling: liblinear L1 (l1_ratio=1) on 256-col LAGS asinh takes >5 min/point; own L-BFGS solver does it in ≤2 s with the same AP |
+| 136 | 2026-12-08 13:19 | 📚 Explanation | Yes, a solver issue: liblinear's L1 coordinate descent crawls on correlated lag columns with weak penalty and intercept_scaling=100; same objective solves fast with L-BFGS |
+| 137 | 2026-12-08 13:20 | 🐛 Debugging | Pure-L1 logistic points moved from liblinear to ElasticNet_Logit (L-BFGS-B): whole 12M grid now 113 s asinh / 90 s winsorized |
+| 138 | 2026-12-08 13:26 | 💡 Opinion / Advice | Full main.py run estimated ~2.5–3 h on 16 cores (network ~60%); faster libraries help little; bigger wins are search strategy and the 17 s selection bootstrap |
+| 139 | 2026-12-08 13:42 | 📚 Explanation | Successive halving/Optuna would cut the network about 3x (8,990 → ~3,100 epochs per grid) but changes selection; parallel bootstrap measured: no gain, withdrawn |
+| 140 | 2026-12-08 14:47 | 🐛 Debugging | joblib cache crash on Windows ("No active exception to reraise"): sync cache code in main process before Parallel |
+| 141 | 2026-12-08 14:57 | 💡 Opinion / Advice | Precision doubled to 0.2 with lags + returns: what could help more (market leverage, volatility, excess return, price; leakage check first) |
+| 142 | 2026-12-08 15:04 | 📊 Data & Modeling | New MARKET feature set: CHS / Shumway market variables (market leverage, NIMTA, CASHMTA, MB, book leverage, RSIZE, log price, volatility, excess returns), paper ratios unchanged |
+| 143 | 2026-12-08 15:13 | 📚 Explanation | Pre-1990s missing data does not shrink the samples (same rows in every set, gaps filled + flagged); run covers PAPER, FULL, LAGS, MARKET |
+| 144 | 2026-12-08 16:59 | 📊 Data & Modeling | Diagnosed test precision ~0.1: MARKET helps on validation, barely on test; base rate 5%, label mix and period shift between train and test |
+| 145 | 2026-12-08 17:02 | 💡 Opinion / Advice | Agreed to stop adding features / re-splitting: freeze the design, report the validation gains and the test-period shift as findings |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -1548,59 +1582,354 @@ The index gives a quick overview; the full entries are in the log below it, olde
 
 **Files changed:** `DOCUMENTATION/XGB_FLOW.md`, `AI_USE.md`
 
-### #112 · 2026-12-07 15:12 · 📚 Explanation
+### #119 · 2026-12-07 21:26 · 💡 Opinion / Advice
 
 **Query**
-> can you please tell once more how you did to have a repeated expression for polars? def Define_Market_Cap_Quarterlies(df:pl.DataFrame) -> pl.DataFrame:
->     df = df.with_columns(pl.when(pl.col("MARKET_VALUE_Q").is_in(q["LOW"],q["HIGH"]).then(pl.lit(q))) for q in CAPS.key())
->     return df
+> I am trying to up the precision of my models. Previous instance did propose to do bootstrap for models. Barely improved. I added an additional piece of information as to which cap does the company studied belong to and it did not improve either. I believe if I split my data per market cap it should hold same results because information is already passed. What could be other clues to make it better ?
 
 **Answer**
-- The repeated expression is the loop already used in `Redating_Quarterlies` (Data_Cleaner.py line 203-207): start with `expr = None`, the first pass builds `pl.when(cond).then(...)`, later passes chain `expr.when(cond).then(...)`, then one `.otherwise(None).alias(...)` and a single `with_columns`.
-- Problems in the draft: `CAPS.key()` should be `CAPS.items()` (q was the key string, so `q["LOW"]` fails); `is_in` checks list membership, the range test is `is_between(LOW, HIGH, closed="left")`; `.then` sat inside `is_in(...)`; a generator of separate when/then makes several columns with the same name instead of one.
-- One-line alternative: `pl.coalesce([pl.when(...).then(pl.lit(name)) for name, b in CAPS.items()])`.
-- Polars 2.2 also has `bin_intervals` (experimental; `cut` is deprecated), but it puts negative values in NANO, while when/then leaves them null.
-- Tested all three on sample values in the project venv: same buckets; 50 goes to MICRO and 10000 to LARGE with closed="left".
+- Logistic, XGBoost and the neural network reach almost the same test AP at every horizon, so the limit is the information in the data, not the model or its tuning. More bootstrap or tuning won't help much.
+- Agreed that splitting by cap adds nothing. It would also leave fewer positives per model. The 1–5 CAP bucket is a coarse version of size; a continuous log market cap (relative to the whole market) is better.
+- Main suggestions: (1) use every firm-quarter/month row with "exits within h months" as the label (a Shumway-style hazard model; today each firm gives one row per horizon); (2) add market variables from data already loaded (past excess return, return volatility, log price, market-to-book, NI and liabilities over market value of assets, as in Campbell-Hilscher-Szilagyi); (3) relabel distressed delistings (LOW_PRICE, INSUFFICIENT_CAPITAL/FLOAT) instead of counting them as 0; (4) the _LOW/_HIGH/_MISSING flags are written but never selected in Prep_Data, and drop_nulls throws away the rows where data is missing, which itself carries signal; (5) add trend features and Altman/Ohlson variables, plus macro variables.
+- Also: the train survivors all sit around 2004–2005 while bankruptcies span 1970–2005 (time confounding), and the small test positive counts (103–253) make AP noisy.
 
 **Files changed:** `AI_USE.md`
 
-### #113 · 2026-12-07 15:53 · 🐛 Debugging
+### #120 · 2026-12-07 21:32 · 📚 Explanation
 
 **Query**
-> I have changed to put the lit NUM but I have a strange result : (pasted describe() of MARKET_CAP: dtype str, count 375340, null_count 871219, min "1", max "SMALL")
+> explain more in detail 1, 3, 4
 
 **Answer**
-- Mixed values: in `Define_Market_Cap_Quarterlies` only the first branch (`pl.when(...)`) was switched to `pl.lit(b["NUM"])`; the chained branch still uses `pl.lit(name)`. NANO gives 1, the others give "MICRO"... so Polars casts the column to String ("1" < "SMALL" in text order). Fix: `b["NUM"]` in both branches.
-- Nulls (70%): checked the raw quarterly parquet. Compustat `MKVALTQ` (MARKET_VALUE_Q) is fully empty up to at least 2004 and about 16% empty from 2007 on; 781,145 rows have it missing while `PRCCQ * CSHOQ` is present.
-- Where both exist, MKVALTQ / (PRCCQ * CSHOQ) is 1.0 (5th to 95th percentile), so price x shares is the same measure (in $ millions) and is ~95% filled from 1971.
-- Suggested: bucket on `pl.coalesce("MARKET_VALUE_Q", PRICE_CLOSE_Q * SHARES_OUTSTANDING_Q)`. Not applied yet; offered to the user.
+- (1) Hazard sample: today each firm gives one quarterly row per horizon, h months before its last row. Instead, label every firm-quarter "bankrupt within the next h months". Drop rows whose label window runs past the period end or past a non-distress exit. Use a clustered (by GVKEY) bootstrap. The base rate drops, so compare lift, not raw AP. Option of a band (h-3, h] to keep the "exactly h ahead" meaning.
+- (3) Labels: LOW_PRICE / INSUFFICIENT_CAPITAL / INSUFFICIENT_FLOAT exits are labelled 0 but look like bankruptcies, which causes false positives. Also, if Compustat says OTHER and CRSP says LOW_PRICE, OTHER wins, so the firm is excluded. Options: a broad distress label (also add these reasons to DISTRESS_PRIORITY), or exclude them. First check what share of false positives they are.
+- (4) Missing data: the flags are never selected in Prep_Data. drop_nulls removes about 40% of the rows and 45% of the positives (253 to 138 at 6M), so missing data carries signal. Let XGBoost see the NaNs; for logistic/NN, fill with the train median and add the flags. Tell apart missing because of the business (no inventory) from missing because the firm didn't report; add a gap-since-last-filing feature; cap the forward-fill.
 
 **Files changed:** `AI_USE.md`
 
-### #114 · 2026-12-07 15:58 · 🐛 Debugging
+### #121 · 2026-12-07 21:39 · 💡 Opinion / Advice
 
 **Query**
-> Yes, apply both
+> I am conviced by 3 and 4. show how you would implement it
 
 **Answer**
-- Both fixes were already in `Define_Market_Cap_Quarterlies` (the user applied them before I edited): `b["NUM"]` in both branches, and bucketing on `pl.coalesce("MARKET_VALUE_Q", PRICE_CLOSE_Q * SHARES_OUTSTANDING_Q)`. I left the code as it was.
-- Checked by running `Pre_clean("Quarterly")` -> `Redating_Quarterlies` -> `Define_Market_Cap_Quarterlies`: MARKET_CAP is Int32, values 1-5, 1,265,333 rows.
-- Nulls went from 70% to 9% (113,588 rows); every remaining null has neither MKVALTQ nor price x shares (no negatives). Nulls are high only before ~1972 (96% in 1965, 55% in 1970), 4-9% afterwards.
-- Buckets: NANO 27.8%, MICRO 24.0%, SMALL 24.6%, MEDIUM 9.7%, LARGE 4.9%.
-- The full `build()` was not rerun.
+- Showed the code changes without applying them, in an order that lets each step be measured.
+- (3) In CONFIG: DISTRESS_DELIST and LABEL_SCHEME ("NARROW" = exclude these delistings, "BROAD" = label them 1), and DISTRESS_DELIST appended to DISTRESS_PRIORITY so CRSP's LOW_PRICE etc. win over Compustat's OTHER. In DATA_SPLIT: a Label_Sets helper; the label (reason) column kept as a REASON output of Prep_Data. A FP_Reasons diagnostic counts the false positives at the cut-off by delisting reason. The master parquet must be rebuilt, and the scheme added to output file names.
+- (4) One sample per split = rows where the paper ratios are complete. FULL keeps the extra ratios with their gaps (NaN for XGBoost; train-median fill + _MISSING/_LOW/_HIGH flags for logistic/NN). PAPER_FULL dropped as redundant. FEATURE_SETS simplified to {"PAPER", "FULL"}, with a one-line change in each model. Forward-fill capped at one quarter; FILING_GAP feature; check whether a null DPS means a 0 dividend.
+- Note: the new FULL results should be compared with the old PAPER results (same rows), not the old FULL ones.
 
 **Files changed:** `AI_USE.md`
 
-### #115 · 2026-12-07 16:08 · 🐛 Debugging
+### #122 · 2026-12-07 21:44 · ✨ Feature / Implementation
 
 **Query**
-> (pasted traceback, condensed) Running `DATA_SPLIT.py` fails in `Split_Data` with `polars.exceptions.ColumnNotFoundError: unable to find column "MARKET_CAP"`; the listed columns of `master_12.parquet` include `CAP`.
+> ok you can apply all the changes seems good
 
 **Answer**
-- Cause: the bucket column was renamed to `CAP` in `Define_Market_Cap_Quarterlies` and `master_12.parquet` was rebuilt with it, but `RATIOS.py` still appended `"MARKET_CAP"` to `RATIOS` and `RATIOS_PAPER`, so `select(*RATIOS)` asked for a missing column.
-- Fix: `RATIOS.py` now appends `"CAP"`; removed the extra `"CAP"` from the `select` in `Split_Data` (it would be selected twice once it is in RATIOS, and `Model_Data` only keeps RATIOS anyway).
-- Reran `DATA_SPLIT.py`: works in 16 s (12M: train 15,471 rows / 1,331 positive, valid 7,720 / 329, test 7,729 / 302).
-- Checked the 12M train files: XGBoost file has `CAP` (Int32 1-5, 157 nulls); LR/SVM/NN files have asinh(CAP) plus `CAP_LOW`/`CAP_HIGH` (always 0) and `CAP_MISSING`.
-- Note: CAP is used as a number 1-5, so linear models assume equal steps between size classes.
+- Labels (point 3): CONFIG gets `DISTRESS_DELIST`, `LABEL_SCHEME` (NARROW = distress delistings left out, BROAD = they are 1) and `RUN_TAG`. The distress delistings are added to `DISTRESS_PRIORITY`, so they beat Compustat's OTHER / ACQUISITION. `Label_Sets` + `Split_Data(scheme)`; the scheme is in every split, run, table and chart name. `Model_Data` keeps the `REASON` column; `SELECTION.FP_Reasons` + `FP_Reasons_Table` write `<model>_FP_reasons_<tag>.csv`.
+- Missing data (point 4): `Prep_Data` uses one sample (rows with complete paper ratios) for PAPER and FULL. XGBoost gets NaN; logistic/NN get the train median + `_LOW/_HIGH/_MISSING` flags. PAPER_FULL removed, and `FEATURE_SETS` is now `{set: label}`. Forward-fill capped at 1 row (`FFILL_LIMIT`). New `FILING_GAP` ratio. DPS left as is (no dividend is already 0; only 0.1% nulls).
+- Rebuilt master_12 and wrote both splits. 6M train positives: NARROW 1,395, BROAD 3,470; test 327 vs 432.
+- Smoke test (6M, one logistic fit, 2-point XGB grid): runs end to end. FULL beats PAPER on the same 5,920 test rows (logit 0.108 vs 0.087).
+- Diagnostic with the old labels: distress delistings are 1.5% of the test 0s but 7–8% of the false positives in the top 5–10%. That is about 5× over-represented, but a modest share of all false positives. The bigger gain from BROAD is in training (+2,000 positives).
+- Updated the three flow docs. The full rerun of the three models is not done yet.
 
-**Files changed:** `Support_Files/Resources/RATIOS.py`, `Support_Files/Resources/DATA_SPLIT.py`, `AI_USE.md` (plus the regenerated model input parquet files)
+**Files changed:** `Support_Files/Resources/CONFIG.py`, `DATA_SPLIT.py`, `SELECTION.py`, `Tools.py`, `LOGISTIC_REGRESSION.py`, `NEURAL_NETWORK.py`, `XGB.py`, `Data_Cleaner.py`, `RATIOS.py`, `DOCUMENTATION/*_FLOW.md`, `AI_USE.md`, rebuilt data files
+
+### #123 · 2026-12-07 23:10 · 📊 Data & Modeling
+
+**Query**
+> NO TRUE IMPROVEMENT
+
+**Answer**
+- Confirmed from the new tables. On comparable rows, gaps + flags lift 6M AP only from ~0.08 to ~0.10–0.12 (lift 2.0 → 2.5). The old FULL (0.153) was scored on an easier sample (complete-data rows only). BROAD raises AP only because the base rate rises; lift is unchanged.
+- 75–80% of the false positives are firms that survived. The rest are acquisitions; the distress delistings were not the issue.
+- Diagnostics (scratchpad scripts, XGBoost with fixed settings, 3 seeds, scored on the current NARROW test rows):
+  - The row's year alone separates the current training labels with AUC 0.75 (positives' median year 1991, negatives' 2002): a time confound.
+  - Market variables (log price, 12-month price change, high-low range, NI and liabilities over market assets, market-to-book, relative size) do nothing with the current one-row-per-firm sample.
+  - Firm-quarter (hazard) training + market variables: 6M AP 0.117 → 0.167, precision in the top 5% 0.137 → 0.236; 12M AP 0.087 → 0.120, top 5% 0.079 → 0.155. The seed range is tight.
+- Recommendation: implement points 1 and 2 together in the pipeline. Asked the user whether to go ahead.
+
+**Files changed:** `AI_USE.md` (test scripts only in the session scratchpad)
+
+### #124 · 2026-12-08 10:14 · 📚 Explanation
+
+**Query**
+> how does a .log() in polar react if hit a null ?
+
+**Answer**
+- Nulls propagate: `.log()` on a null returns null, with no error or warning; the row is kept.
+- Edge cases that are not null: `log(0)` gives `-inf`, a negative value gives `NaN`. Polars treats NaN as different from null, so `is_null()`/`drop_nulls()`/`fill_null()` do not catch it. Use `is_nan()`/`fill_nan()` or `is_finite()`.
+- Tip: `pl.when(c > 0).then(c.log())` turns invalid inputs into null in one step.
+
+**Files changed:** `AI_USE.md`
+
+### #125 · 2026-12-08 10:16 · 🔍 Code Review
+
+**Query**
+> check this implementation: want to add the lagged variables to augment my dataset as I have issue to rise the precision so trying to feed more data. I thought adding lagged ratios and geometric returns (pasted `Shifter` and `GEOM_RET` from `Data_Cleaner.py`)
+
+**Answer**
+- Checked `master_12.parquet`: one row per firm-quarter (row gaps of 90–92 days) and `TOTAL_RETURN_M` (TRT1M) is in percent.
+- `Shifter`: `shift(3/6/9/12)` moves 9/18/27/36 months back, so it needs `shift(1..4)`. It also needs a sort before shifting and a date check so a lag doesn't skip over gaps in the data.
+- `GEOM_RET`: the loop never shifts (every TR_iM is the current month), the monthly returns between quarter-ends are lost in the quarterly join, `log()` on a percent return is wrong (negative values give NaN), the 3M formula's brackets are wrong, `TOTAL_RET_M` is a typo, the `-1` is missing, and the function is never called.
+- Suggested building cumulative returns from `PRICE_CLOSE_M * TOTAL_RETURN_FACTOR_M` lagged by quarter rows, and guarding zero prices, which give inf. Tested on the real data: the quartiles look plausible.
+- Caveat on precision: about 44 raw lag columns add noise; changes (ratio minus its lag) and excess-over-market returns usually carry more signal.
+
+**Files changed:** `AI_USE.md`
+
+### #126 · 2026-12-08 10:22 · 🐛 Debugging
+
+**Query**
+> (condensed) Replying to #125: not sure the Shifter claim is right because the shift runs on forward-filled data; fix GEOM_RET points 1–6; wants to test lags first before trying changes/excess returns.
+
+**Answer**
+- Checked the Shifter claim on `master_12.parquet` (already forward-filled): forward fill only fills values in existing rows and adds none. The median is 4 rows per firm-year. For firm 1109, `shift(3)` on 1987-03-31 returns the 1985-09-30 value (18 months back, across a gap). The claim stands: use `shift(1..4)` with a date check. Not changed yet; asked the user.
+- Rewrote `GEOM_RET` to run on the monthly `RET_DF` before the quarterly join: mean of `log1p(r/100)` over 3/6/9/12 months, `exp(...) - 1`, null if a month is missing or the window crosses a gap. Called in `build()` after `Keep_Primary_Issue`.
+- Tested on the real returns file: 12M median +0.42%/month; one row matched manual compounding exactly. The 3M max is 77 (from a 309,900% monthly return), so it may need winsorizing.
+- Master parquet not rebuilt.
+
+**Files changed:** `Support_Files/Resources/Data_Cleaner.py`, `AI_USE.md`
+
+### #127 · 2026-12-08 10:25 · 🐛 Debugging
+
+**Query**
+> (condensed) At what level to winsorize the returns: on price levels or at the split? And: go ahead and correct Shifter.
+
+**Answer**
+- Winsorize the features (returns, ratios, lags), not prices, after the split. Fit the cut-offs on train only and reuse them on validation/test. `DATA_SPLIT.py` already does this (1%/99%, `Fit_Cutoffs` + `Winsorize_Cols`, plus asinh + tail flags on the main path). XGBoost doesn't need it.
+- Found that `Split_Data`/`Model_Data` select only `RATIOS`, so the lag and GEOM_RET columns never reach the models or the winsorizing yet. Asked whether to wire them in.
+- `Shifter` rewritten: sorts first, `shift(1..4)` for 3/6/9/12M, null when the row k back isn't exactly 3k months earlier. Tested on the shuffled master file: row count unchanged, 44 new ratio columns, ROA_12M null share 24.8%; firm 1109 lags line up across its 1986–87 gap.
+
+**Files changed:** `Support_Files/Resources/Data_Cleaner.py`, `AI_USE.md`
+
+### #128 · 2026-12-08 10:27 · ✨ Feature / Implementation
+
+**Query**
+> Yes, wire them in
+
+**Answer**
+- `RATIOS.py`: `LAGS_Q`, `LAG_RATIOS`, `GEOM_WINDOWS_M`, `RETURN_FEATURES` and `MODEL_FEATURES` (ratios + lags + returns) defined in one place; `Shifter`/`GEOM_RET` use them.
+- `DATA_SPLIT.py`: the split, `Model_Data` and `Write_Horizon` now carry `MODEL_FEATURES`, so the new columns get the same asinh, tail/missing flags and train-only 1/99% winsorizing. New feature set `LAGS` in `SET_RATIOS`, and `CONFIG.FEATURE_SETS` adds the label. Models, tables and charts pick it up through `FEATURE_SETS`.
+- Tested in memory (12M horizon, nothing written): train has 10,865 rows for all three sets. LAGS has 64 columns for XGBoost and 256 with flags for the logistic regression and neural network, with no NaN left after the median fill. GEOM_RET_3M train max 3.64 → 0.32 after winsorizing.
+- To run: `Data_Cleaner.build()` → `DATA_SPLIT.Split_Data()` → models. Not run yet.
+
+**Files changed:** `Support_Files/Resources/RATIOS.py`, `Support_Files/Resources/Data_Cleaner.py`, `Support_Files/Resources/DATA_SPLIT.py`, `Support_Files/Resources/CONFIG.py`, `AI_USE.md`
+
+### #129 · 2026-12-08 10:29 · 💡 Opinion / Advice
+
+**Query**
+> can you add the support for GPU computations. Now I believe it should be beneficial. discuss
+
+**Answer**
+- Hardware: RTX 3070 (8 GB), 16 logical CPUs. XGBoost 3.4.1 is built with CUDA; torch 2.15.0 is the CPU-only build, so the neural network can't use the GPU without reinstalling torch.
+- Benchmark (synthetic data, 64 features, XGBoost depth 6, early stopping):
+  - One fit: GPU is about 3x faster at 10,865 rows (0.40 s vs 1.29 s) and about 8x faster at 600k rows (8.7 s vs 72 s).
+  - 16 grid fits, the way the pipeline runs them: 16 CPU workers 7.2 s vs GPU one at a time 7.6 s at 10,865 rows; 144 s vs 126 s at 600k rows. The grid runs in parallel on the CPU, so the GPU has no real gain today.
+  - Neural network: a small MLP with batch 128 on about 10k rows is dominated by per-batch overhead, so it's unlikely to be faster on the GPU. The logistic regression (sklearn) has no GPU path.
+- Recommendation: don't add GPU support now. Revisit for XGBoost if training moves to firm-quarters (hundreds of thousands of rows). Nothing changed in the code.
+
+**Files changed:** `AI_USE.md` (benchmark scripts only in the session scratchpad)
+
+### #130 · 2026-12-08 10:41 · ⚙️ Setup & Config
+
+**Query**
+> add the GPU support also by installing the torch with GPU. The CPU can manage but I dislike the temps and the use. I prefer that the beefier GPU do it for hardware preservation
+
+**Answer**
+- Replaced the CPU build with `torch 2.15.0+cu134` from the official PyTorch index (the driver supports CUDA 13.5; there's no cu130 build of 2.15.0). `pip check` is clean and torch sees the RTX 3070.
+- `CONFIG.py`: `USE_GPU`, `DEVICE` ("cuda" if a GPU is found, else "cpu"), `GPU_N_JOBS = 2`, `GRID_N_JOBS` (2 on GPU, all cores on CPU). XGBoost (`device=`, predictions on the CPU to avoid copy warnings) and `NN_Classifier` (`device` param, network, rows and batch order on GPU) use them. The device is part of the cache key, so the first GPU run retrains.
+- Test on the real 12M split (FULL ratios): XGBoost AP identical to CPU, 1.0 s vs 1.6 s per fit. Network AP equal to 3–4 decimals, but 12.1 s vs 5.6 s per fit on GPU.
+- Finding: the GPU doesn't lower CPU work per fit (XGBoost 2.8 vs 2.0 CPU-s, network 11.8 vs 5.6 CPU-s), because one core drives the GPU. The cooling comes from running 2 workers instead of 16. Asked whether to run the network on 2 CPU workers instead (same heat, about 2x faster than the GPU).
+
+**Files changed:** `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/XGB.py`, `Support_Files/Resources/NEURAL_NETWORK.py`, `AI_USE.md` (venv: torch reinstalled)
+
+### #131 · 2026-12-08 10:48 · ⚙️ Setup & Config
+
+**Query**
+> Yes, NN on CPU
+
+**Answer**
+- `CONFIG.py`: `DEVICE` split into `DEVICE_XGB` (GPU when `USE_GPU` and a GPU is found) and `DEVICE_NEURAL = "cpu"`, with the reason and the #130 measurements in a comment. Worker cap now independent of the device: `LIMIT_CPU_LOAD = True` → `GRID_N_JOBS = QUIET_N_JOBS = 2`, False → every core.
+- `XGB.py` / `NEURAL_NETWORK.py` use their own device constant; the device stays in the cache key.
+- Test on the real 12M split with 2 parallel workers: XGBoost on cuda gives the same AP as before; the network on CPU gives the same AP as the CPU run in #130 (4 fits in 15 s).
+
+**Files changed:** `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/XGB.py`, `Support_Files/Resources/NEURAL_NETWORK.py`, `AI_USE.md`
+
+### #132 · 2026-12-08 11:35 · 📚 Explanation
+
+**Query**
+> how many workers are working now ?
+
+**Answer**
+- `CONFIG.py` still has `LIMIT_CPU_LOAD = True` and `QUIET_N_JOBS = 2`, so `GRID_N_JOBS = 2`: the XGBoost grid (GPU) and the neural network grid (CPU) each run 2 workers at a time. Logistic regression doesn't use these workers.
+- At 11:35 no python.exe process was running and no Python job was on the GPU, so 0 workers were active.
+
+**Files changed:** `AI_USE.md`
+
+### #133 · 2026-12-08 11:37 · 📚 Explanation
+
+**Query**
+> so by setting false I am back at the original one correct ?
+
+**Answer**
+- Only partly: `LIMIT_CPU_LOAD = False` brings back `N_JOBS = -1` (every core), as before, but XGBoost still trains on the GPU because `USE_GPU` is separate.
+- 16 workers each opening the GPU (a CUDA context of a few hundred MB each on 8 GB) can run out of GPU memory and compete for it. For the original setup, also set `USE_GPU = False`.
+- The network is on the CPU either way. The first run after these code changes retrains everything (the caching functions changed), so earlier cached results won't be reused.
+
+**Files changed:** `AI_USE.md`
+
+### #134 · 2026-12-08 11:39 · 🐛 Debugging
+
+**Query**
+> I set both of them to false and it still uses only 10%. go back to full CPU because it takes too long...
+
+**Answer**
+- `CONFIG.py` had `USE_GPU = False` and `LIMIT_CPU_LOAD = False` (all cores for XGBoost and the network). The running job was `main.py`, still in its first step, the logistic regression. Its grid is a plain loop that never used `N_JOBS` (also before the GPU changes), so it sat at about 2 cores (213% of one core ≈ 13% of 16).
+- Tried running the logistic grid on parallel workers and timed it on the 12M split (16,985 × 204 features, 156 points): loop 156 s, 16 workers 273 s, 8 workers 253 s. These fits are limited by memory speed, so more workers don't help, and AP shifted by up to 8e-4. Reverted; the loop now has a comment saying why.
+- The XGBoost and network phases do use all 16 cores with the current settings. The slowest logistic points are L1 (`liblinear`) with balanced weights, about 12 s each.
+
+**Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION.py` (comment only), `AI_USE.md`
+
+### #135 · 2026-12-08 13:00 · 🐛 Debugging
+
+**Query**
+> it is running for 1h and logistic not done. could it be stuck ?
+
+**Answer**
+- Not frozen: `main.py` (started 12:00) keeps one core busy. It finished 6M (asinh + winsorized) at 12:13, then wrote nothing.
+- Timed every 12M grid point: winsorized is fine (max ~6 s). The asinh LAGS set (256 columns with flags) hangs on pure-L1 points (`l1_ratio = 1.0`, routed to `liblinear`): C = 10 with no class weight didn't finish in over 5 min. About 14 such points per horizon, so the run could take hours.
+- Fix tested: send `l1_ratio = 1` to the existing `ElasticNet_Logit` (L-BFGS-B) instead of liblinear. On FULL the AP is the same as liblinear (max difference 0.0003). On LAGS each point takes ≤2 s. Asked whether to apply it; the running job needs restarting either way.
+- Side note: validation AP at 12M on these L1 points is 0.34–0.35 for LAGS vs 0.305–0.308 for FULL.
+
+**Files changed:** `AI_USE.md` (test scripts only in the session scratchpad)
+
+### #136 · 2026-12-08 13:19 · 📚 Explanation
+
+**Query**
+> so it is a solver issue ?
+
+**Answer**
+- Yes: the problem is well-posed (L-BFGS solves the same L1 objective in ≤2 s with the same AP), and liblinear's way of solving it is what's slow.
+- Why liblinear crawls here: its L1 solver goes one coefficient at a time, which is slow when columns are strongly correlated (a ratio and its 3/6/9/12M lags move together). It gets worse when the penalty is weak (C = 10 or 1000, slow; C = 0.1, fast) and with `intercept_scaling = 100`, which adds a large constant column. LAGS has 256 such columns vs 48 for FULL.
+- The data is fine; the fix is choosing the solver (still open from #135).
+
+**Files changed:** `AI_USE.md`
+
+### #137 · 2026-12-08 13:20 · 🐛 Debugging
+
+**Query**
+> ok change the solver.
+
+**Answer**
+- `LOGISTIC_REGRESSION.py`: `Logit_Pipeline` sends every `l1_ratio > 0` point (elastic-net and pure L1) to `ElasticNet_Logit` (L-BFGS-B); `l1_ratio = 0` stays on sklearn lbfgs. liblinear is no longer used; the comment gives the reason and the #135 timings.
+- Test: the whole 12M grid (PAPER + FULL + LAGS, 156 points each) takes 113 s on asinh and 90 s on winsorized data. Before, it ran over an hour without finishing. The slowest single point is 3.4 s.
+- `DOCUMENTATION/LOGISTIC_REGRESSION_FLOW.md`: solver diagram and notes updated, and "two feature sets" changed to PAPER/FULL/LAGS.
+- The old `main.py` run is no longer running; a new run picks up the change.
+
+**Files changed:** `Support_Files/Resources/LOGISTIC_REGRESSION.py`, `DOCUMENTATION/LOGISTIC_REGRESSION_FLOW.md`, `AI_USE.md`
+
+### #138 · 2026-12-08 13:26 · 💡 Opinion / Advice
+
+**Query**
+> estimate of time and would there be other libraries that could be faster ?
+
+**Answer**
+- Measured on the 12M split with the current settings (all 16 cores, XGBoost on CPU): logistic, full horizon, 294 s asinh + 140 s winsorized; network, 32 sample grid points, 17–26 s; XGBoost, 32 sample points, 6 s FULL / 44 s LAGS; `Select_Model` (50 candidates, 1,000 bootstrap resamples) 17 s on one core.
+- Estimate for `main.py` (5 horizons): logistic ~35–45 min, network ~1.5–2 h (about 7,000 nets plus refits), XGBoost ~25 min. About 2.5–3 h in total. Rough, because it's from sampled grid points and other horizons have different row counts. The first run retrains everything (cache key changed).
+- Libraries: glum could fit the logistic grid along regularization paths (11 paths instead of 156 fits); LightGBM is often faster than XGBoost but is a different model; cuML has no native Windows support; the network is already plain PyTorch. Each only touches a small share of the time.
+- Bigger levers: the network grid search (smarter search such as Optuna pruning or successive halving, or a smaller grid), and the selection bootstrap (75 selections × ~17 s ≈ 20 min, single-threaded, easy to parallelize).
+
+**Files changed:** `AI_USE.md` (timing scripts only in the session scratchpad)
+
+### #139 · 2026-12-08 13:42 · 📚 Explanation
+
+**Query**
+> explain more about 2 and would it cut down the neural network ? and what benefit of the parallelization on the bootstrap ?
+
+**Answer**
+- From 18,720 cached network grid points: median best epoch 19 (25th–75th percentile 7–42), 7% hit the 100-epoch cap, 38.4 epochs trained on average including patience. The full grid is about 234 × 38 ≈ 9,000 epochs per feature set and data version.
+- Successive halving (keep the best third each round, 3x more epochs each round, 4 → 12 → 36 → up to 100 with early stopping) needs about 3,100 epochs, so about 3x fewer. The network part would go from ~1.5–2 h to ~35–45 min, and the full run from ~3 h to ~2 h. Optuna (smarter sampling plus pruning) would likely cut more, but it's a new dependency and no longer a fixed grid.
+- Caveats: early epochs are a noisy guide for slow starters (Sigmoid/Tanh, deep nets; 25% of nets peak after epoch 42). The selection step compares 50 fully trained candidates, but halving leaves only about 9, so `TOP_K_CANDIDATES` and the method write-up would change. Network and logistic/XGBoost would no longer be searched the same way.
+- Bootstrap: measured 50 candidates on 1 core in 13.6 s vs 14.2 s (4 or 8 workers) and 17.2 s (16 workers). Same results, no speed-up, because it's limited by memory speed like the logistic grid. Withdrew the suggestion; float32 weights give 11.3 s with identical AP, so only a few minutes over the whole run.
+
+**Files changed:** `AI_USE.md`
+
+### #140 · 2026-12-08 14:47 · 🐛 Debugging
+
+**Query**
+> (Pasted traceback, condensed) main.py → XGB_HANDLER → Fit_Set → Parallel(Valid_Proba_Cached) fails in joblib memory `_check_previous_func_code` → `clear` → `_write_func_code` → `concurrency_safe_rename`: `RuntimeError: No active exception to reraise`.
+
+**Answer**
+- Cause: Valid_Proba's code changed (device parameter), so every joblib worker saw a code mismatch at once and tried to clear the cache and rewrite `func_code.py` together; Windows locked the file, joblib's 1 s retry ran out and its bare `raise` gave this error. No cached results are wrong; it is a file-locking race.
+- Fix: new `Sync_Cache` in Tools.py runs `check_call_in_cache` on the first call in the main process, so the code check and rewrite happen once before the workers start. Called before all four cached Parallel loops in XGB.py and NEURAL_NETWORK.py.
+- Test: function code changed between runs on 16 workers: without the fix 1 of 5 runs crashed; with it 8 of 8 ran clean.
+- Re-run main.py; the cached grid results are kept.
+
+**Files changed:** `Support_Files/Resources/Tools.py`, `Support_Files/Resources/XGB.py`, `Support_Files/Resources/NEURAL_NETWORK.py`, `AI_USE.md`
+
+### #141 · 2026-12-08 14:57 · 💡 Opinion / Advice
+
+**Query**
+> before rerunning I have checked and the results doubles to 0.2 precision. would you believe something else could be even more beneficial compared to what was added ?
+
+**Answer**
+- Advised checking first that the doubling is real, not leakage: returns of the last months before an exit (row dates vs filing or delisting date), and which features drive the gain (ablation: lags only vs returns only).
+- Biggest expected gain: the market-based variables of Campbell, Hilscher & Szilagyi (2008) / Shumway (2001), which the set lacks: market leverage (liabilities / (market cap + liabilities)), return volatility, excess return over the market, relative size, log price (capped), and plain book leverage (liabilities / assets), absent from RATIOS.
+- Next: changes (deltas) of key ratios for the logistic; cash / market assets if cash is in the data; macro variables mostly help calibration over time.
+- Offered to implement the market variables as a new feature set to compare with LAGS. Nothing implemented.
+
+**Files changed:** `AI_USE.md`
+
+### #142 · 2026-12-08 15:04 · 📊 Data & Modeling
+
+**Query**
+> expand the dataset using these new information. It is crucial to keep the ratios as these are done by papers. The poor result of only these ratios show that it is underperforming and not sufficient which is already a strong finding.
+
+**Answer**
+- New fourth feature set MARKET = LAGS + 10 market variables (Shumway 2001; Campbell, Hilscher & Szilagyi 2008). PAPER, FULL and LAGS are unchanged.
+- Monthly file (`Market_Vars`): market value (shares from the monthly count, else the latest filed quarterly count, as-of, no look-ahead); value-weighted market return of non-ADR stocks; EXRET_3M/12M, SIGMA_12M (annualised), RSIZE, PRICE_LOG (capped at $15). Quarterly rows (`Compute_Market_Ratios`): MLEV, NIMTA, CASHMTA, MB (CHS-adjusted book equity), BOOK_LEV.
+- Fixed while testing: ADR share counts were in underlying shares (some banks worth trillions) → divided by the ADR ratio (filled across the firm's months), ADRs left out of the market. Totals now match the real US market ($18T 1999, $12T Oct 2008, $63T 2024). MB set to null when adjusted book equity ≤ 0 (CHS's $1 floor gave values ≥ 1e8 surviving winsorizing).
+- Rebuilt master and split files: ≤ 0.2% nulls (4% for the 12M windows), no NaN after the median fill; MARKET has 74 XGBoost columns, 296 asinh / 148 winsorized for logistic and the network.
+- Quick check (12M, untuned XGBoost, valid): AP PAPER 0.317, LAGS 0.363, MARKET 0.382; strongest single variables: PRICE_LOG AUC 0.85, RSIZE 0.82, SIGMA_12M 0.79.
+- A fourth set adds about a third to the full run time.
+
+**Files changed:** `Support_Files/Resources/Data_Cleaner.py`, `Support_Files/Resources/RATIOS.py`, `Support_Files/Resources/DATA_SPLIT.py`, `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/VISUALS.py`, `DOCUMENTATION/LOGISTIC_REGRESSION_FLOW.md`, `DOCUMENTATION/XGB_FLOW.md`, `DOCUMENTATION/NEURAL_NETWORK_FLOW.md`, `AI_USE.md`
+
+### #143 · 2026-12-08 15:13 · 📚 Explanation
+
+**Query**
+> what worries me is that there is a lot of missing data before 90s. this inderectly makes the time test smaller correct ? also when ran it will run Paper, LAGS, and now also market correct ?
+
+**Answer**
+- No: rows are chosen only on complete paper ratios, so every set has the same rows (12M train 10,865); a missing extra column is filled with the training median and flagged, never drops a row. The test period (2016–2025) is untouched by pre-1990s data.
+- Checked on the 12M model rows by decade: market value / MLEV / RSIZE missing ≤ 0.2% in every decade (the share-count gap before 1998 is filled from filed quarterly counts); 12-month windows (SIGMA, EXRET, GEOM_RET) 5–7% in all decades, 0% in the 1970s.
+- The real thin spot is row count: 296 rows in the 1970s vs 2,381–3,934 per later decade, from quarterly Compustat coverage; same for all sets.
+- The run covers all four sets in FEATURE_SETS: PAPER, FULL, LAGS, MARKET (asinh and winsorized for logistic and the network).
+
+**Files changed:** `AI_USE.md`
+
+### #144 · 2026-12-08 16:59 · 📊 Data & Modeling
+
+**Query**
+> according to the graphs now the precision fell to 0.1 so barely did anything
+
+**Answer**
+- Read the new BROAD result tables (all models, 5 horizons, 4 sets). Validation AP rises at every step for all models (12M XGBoost: PAPER 0.32, LAGS 0.37, MARKET 0.39), but test AP barely moves (0.11, 0.13, 0.11). ~0.2 test AP only at 3M (LAGS / MARKET 0.20–0.23); 12M is ~0.11–0.13 for every set.
+- Test base rate is 5.4% (valid 8%, train 21%): test AP 0.11–0.13 is ~2–2.5x random, valid AP 0.39 is ~5x. Test ROC drops too (0.77–0.79 vs 0.88 on valid): the test years behave differently, so this is not a feature problem.
+- Label mix shifts: train positives are 26% bankruptcy, with many exchange delistings (low price 552, insufficient capital 540, insufficient float 402); test positives are 52% bankruptcy + 22% liquidation, only 4 insufficient float. 80% of false positives are survivors.
+- Suggested next steps: walk-forward (expanding window) evaluation as in Shumway / CHS, train start from 1990, scoring bankruptcies + liquidations separately, and reporting AP as lift over the base rate. Nothing changed yet.
+
+**Files changed:** `AI_USE.md`
+
+### #145 · 2026-12-08 17:02 · 💡 Opinion / Advice
+
+**Query**
+> I don't believe it will give any concluding information. We are "torturing" the data for nothing.
+
+**Answer**
+- Agreed: more changes chosen after seeing the test results would be data snooping, and the test set would stop being a clean out-of-sample check.
+- Advised freezing the design (four sets, current split) and reporting it as is: market and lagged information help consistently on validation, the paper ratios alone are weakest, and the gain mostly fails to carry over to 2016–2025.
+- The out-of-sample drop is itself a finding: different exit mix (more bankruptcies and liquidations, fewer exchange delistings) and a lower base rate; report AP next to the base rate so the numbers read fairly.
+- Walk-forward can be mentioned as a limitation / future work rather than run now.
+
+**Files changed:** `AI_USE.md`

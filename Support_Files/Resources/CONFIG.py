@@ -30,6 +30,9 @@ NEURAL_NET_DIR:Final = SPLIT_DATA_DIR / "Neural Network"
 
 #Lag before the monthly data is available
 LAG_MONTH:Final = 3
+#A missing value is carried forward from the firm's previous rows (quarterly) at most this many rows,
+#so a firm that stops reporting an item does not keep its old, healthy-looking figure for years: it becomes a gap (and a _MISSING flag)
+FFILL_LIMIT:Final = 1
 
 #DATES
 TRAIN_START:Final = pl.date(year=1970,month=1,day=1)
@@ -58,7 +61,7 @@ ADD_MARKET_CAP:Final = True
 SEED:Final = 0
 
 #Prediction horizons (months) for the exit labels EXIT_<h>M
-HORIZONS:Final = [6,12, 18, 24]
+HORIZONS:Final = [3,6,12, 18, 24]
 EXIT_FLAGS:Final = [f"EXIT_{HORIZON}M" for HORIZON in HORIZONS]
 #EXIT_<h>M marks the row h months before the event; if that month has no row, the latest earlier row is used, at most this many months earlier
 MARKER_TOLERANCE_M:Final = 3
@@ -104,20 +107,24 @@ CHART_DIRS:Final = {
     "WINSOR": "Winsor_Comparison",
 }
 
-#Feature sets compared: key in RESULTS -> (curve label, Prep_Data key of x, key of y; {} = train / valid / test)
-#   PAPER: paper ratios, every row where they are complete
-#   FULL: all ratios, rows where all of them are complete (fewer rows)
-#   PAPER_FULL: paper ratios on the FULL rows, so FULL vs PAPER_FULL isolates the value of the extra ratios from the change of sample
+#Feature sets compared: key in RESULTS and in Prep_Data's output -> curve label
+#Both sets use the same rows (every row where the paper ratios are complete), so they differ only by their columns:
+#   PAPER: paper ratios
+#   FULL: all ratios, gaps kept (NaN for XGBoost; training median + _MISSING flag for logistic and neural network)
+#   LAGS: FULL + each ratio 3/6/9/12 months earlier + geometric average monthly return over 3/6/9/12 months, gaps handled like FULL
+#   MARKET: LAGS + market variables (market leverage, NIMTA, CASHMTA, market-to-book, book leverage, relative size, log price,
+#   volatility, excess returns: Shumway 2001, Campbell, Hilscher & Szilagyi 2008), gaps handled like FULL
 FEATURE_SETS:Final = {
-    "PAPER": ("Paper ratios", "{}_df_paper_x", "{}_df_paper_y"),
-    "FULL": ("All ratios", "{}_df_x", "{}_df_y"),
-    "PAPER_FULL": ("Paper ratios (all-ratios sample)", "{}_df_x_paper_full", "{}_df_y_paper_full"),
+    "PAPER": "Paper ratios",
+    "FULL": "All ratios",
+    "LAGS": "Ratios + lags + returns",
+    "MARKET": "Ratios + lags + returns + market",
 }
 #Data the final models are fit on before scoring on test; key = suffix in RESULTS
 FITS:Final = {"train": "TRAIN", "train + valid": "TRAIN_VALID"}
 
 def Visual_Dir(file_type:str, chart:str, horizon:int|None = None, max_gap:int = MAX_GAP_MONTHS) -> pathlib.Path:
-    path = VISUAL_TYPE_DIRS[file_type] / CHART_DIRS[chart] / f"{max_gap}_MAX_GAP"
+    path = VISUAL_TYPE_DIRS[file_type] / CHART_DIRS[chart] / f"{max_gap}_MAX_GAP_{LABEL_SCHEME}"
     if horizon is not None:
         path = path / f"{horizon}M"
     path.mkdir(parents=True, exist_ok=True)
@@ -203,6 +210,14 @@ DELIST_CODES:Final = {
 }
 
 DELIST_KEEP:Final = ["BANKRUPTCY", "LIQUIDATION"]
+#Exchange delistings for financial reasons (CRSP): distress without a court filing
+DISTRESS_DELIST:Final = ["INSUFFICIENT_CAPITAL", "INSUFFICIENT_FLOAT", "LOW_PRICE"]
+#Label scheme (DATA_SPLIT.Label_Sets), also part of the split, run, table and chart names so the two schemes do not overwrite each other
+#   "NARROW": 1 = bankruptcy / liquidation, distress delistings left out of the data (neither 0 nor 1)
+#   "BROAD":  1 = bankruptcy / liquidation / distress delisting (the "failure" of Campbell, Hilscher & Szilagyi 2008)
+LABEL_SCHEME:Final = "BROAD"
+#Name tag of the split files, runs, tables and charts: max gap + label scheme, e.g. 12_GAP_NARROW
+RUN_TAG:Final = f"{MAX_GAP_MONTHS}_GAP_{LABEL_SCHEME}"
 
 #CRSP (CIZ format) delisting codes, keyed "DelActionType/DelReasonType"
 #GDR = dropped by the exchange, GLI = liquidation, MER = merger | GEX (moved exchange) is not an exit, so it is left out
@@ -219,7 +234,8 @@ CRSP_DELIST_ACTIONS:Final = {
     "GDR": "OTHER",
 }
 #Distress reasons win any conflict, in this order, whichever source gives them (bankrupt firms are often also merged or dropped)
-DISTRESS_PRIORITY:Final = ["BANKRUPTCY", "LIQUIDATION"]
+#The distress delistings come after them, so a CRSP LOW_PRICE (etc.) wins over a Compustat OTHER / ACQUISITION instead of being dropped as OTHER
+DISTRESS_PRIORITY:Final = ["BANKRUPTCY", "LIQUIDATION", *DISTRESS_DELIST]
 #Other CRSP reasons that win over Compustat when the two disagree (otherwise Compustat is kept)
 CRSP_PRIORITY_REASONS:Final = ["BANKRUPTCY", "LIQUIDATION", "ACQUISITION"]
 #Compustat-CRSP links kept: primary links only, researched links only
@@ -264,6 +280,18 @@ MAX_EPOCHS:Final = 100
 EARLY_STOP_PATIENCE:Final = 10
 #Grid fits run in parallel, one per CPU core: -1 = all cores of whatever machine runs it, 1 = one fit at a time
 N_JOBS:Final = -1
+#Device per model ("cuda" = GPU, "cpu"); the logistic regression is sklearn and always runs on the CPU
+#   XGBoost: on the GPU when USE_GPU is True and PyTorch finds a CUDA GPU (about 1.6x faster per model)
+#   Neural network: on the CPU. Its batches are small (128-256 rows), so on the GPU the time goes to launching each step:
+#   about 2x slower, and one CPU core stays busy driving the GPU anyway (measured on the 12M split, AI_USE #130)
+USE_GPU:Final = False
+DEVICE_XGB:Final = "cuda" if USE_GPU and torch.cuda.is_available() else "cpu"
+DEVICE_NEURAL:Final = "cpu"
+#Grid workers of XGBoost and the neural network: each worker keeps about one CPU core busy, whatever the device
+#LIMIT_CPU_LOAD caps them at QUIET_N_JOBS (lower CPU load and temperature, longer runs); False = N_JOBS (every core)
+LIMIT_CPU_LOAD:Final = False
+QUIET_N_JOBS:Final = 2
+GRID_N_JOBS:Final = QUIET_N_JOBS if LIMIT_CPU_LOAD else N_JOBS
 #Grid results are cached on disk and reused when the data, the settings and Grid_Point are unchanged
 #The cache does not see changes inside Net / NN_Classifier: raise CACHE_VERSION after changing them to retrain everything
 CACHE_VERSION:Final = 1
@@ -297,6 +325,17 @@ GRID_XGB:Final = ParameterGrid({
 })
 #Raise after changing XGB_Fit / XGB_Model in XGB.py so cached grid results are not reused
 CACHE_VERSION_XGB:Final = 1
+
+#Model selection after the grid search (SELECTION.py), same for the three models
+#Candidates: the TOP_K_CANDIDATES grid points with the best validation AP; their validation probabilities feed the bootstrap
+TOP_K_CANDIDATES:Final = 50
+#Paired, stratified bootstrap of the validation rows: number of resamples and two-sided level of the interval of AP_best - AP_other
+N_BOOT:Final = 1000
+TIE_ALPHA:Final = 0.05
+#Tie-break inside the top set and choice of the cut-off: "MCC" or "FBETA"
+#FBETA < 1 weights precision more (false alarms cost more), > 1 weights recall more (missed exits cost more)
+CUTOFF_METRIC:Final = "MCC"
+FBETA:Final = 0.5
 
 if __name__ == "__main__":
     l = [x.values() for x in NEURAL_GRID]

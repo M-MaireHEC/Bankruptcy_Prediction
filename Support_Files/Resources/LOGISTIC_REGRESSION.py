@@ -4,7 +4,9 @@ from IMPORTS import *
 from RATIOS import RATIOS_PAPER,RATIOS
 from DATA_SPLIT import Prep_Data
 from Tools import Load_Data_Split
-from CONFIG import SEED, GRID_LOGISTIC, MAX_ITER_LOGISTIC, HORIZONS, TABLES_DIR, MAX_GAP_MONTHS, FEATURE_SETS, FITS
+from CONFIG import (SEED, GRID_LOGISTIC, MAX_ITER_LOGISTIC, HORIZONS, TABLES_DIR, RUN_TAG, FEATURE_SETS, FITS,
+                    TOP_K_CANDIDATES)
+from SELECTION import Top_Candidates, Select_Model, Test_Scores, FP_Reasons
 from VISUALS import ROC_Curve, PR_Curve, Winsor_Comparison
 
 
@@ -56,37 +58,42 @@ class ElasticNet_Logit(ClassifierMixin, BaseEstimator):
         return self.classes_[(self.decision_function(x) > 0).astype(int)]
 
 #Solver per penalty (all give the same model once converged, they differ in speed):
-#   l1_ratio = 0 (L2, or no penalty when C = inf): lbfgs
-#   l1_ratio = 1 (L1): liblinear, intercept_scaling high so the intercept is barely penalised
-#   0 < l1_ratio < 1 (elastic-net): ElasticNet_Logit above
+#   l1_ratio = 0 (L2, or no penalty when C = inf): sklearn lbfgs
+#   0 < l1_ratio <= 1 (elastic-net and pure L1): ElasticNet_Logit above
+#Pure L1 used to go to liblinear, but its one-coefficient-at-a-time solver crawls on correlated columns with a weak penalty:
+#on the LAGS set (a ratio and its 3/6/9/12M lags) one point ran over 5 min; ElasticNet_Logit takes <= 2s, same AP on FULL (AI_USE #135)
 def Solver_For(g: dict) -> dict:
-    if g["l1_ratio"] == 0:
-        return {"solver": "lbfgs"}
-    return {"solver": "liblinear", "intercept_scaling": 100}
+    return {"solver": "lbfgs"}
 
 #Scaler + logistic regression for one grid point
 def Logit_Pipeline(g: dict):
-    if 0 < g["l1_ratio"] < 1:
+    if g["l1_ratio"] > 0:
         return make_pipeline(StandardScaler(), ElasticNet_Logit(**g))
     return make_pipeline(StandardScaler(), LogisticRegression(max_iter=MAX_ITER_LOGISTIC, random_state=SEED, **Solver_For(g), **g))
 
 
 
 
-#Grid search on validation AP for one feature set, then refit the best settings on train and on train + valid and score on test
+#Grid search on validation AP for one feature set, selection (SELECTION.py: top set within noise of the best AP,
+#tie-break and cut-off on CUTOFF_METRIC), then refit the chosen settings on train and on train + valid and score on test
 #data = {"train": (x, y), "valid": (x, y), "test": (x, y)}
+#One fit at a time on purpose: these fits are limited by memory speed, not by cores. Running the 156 grid points
+#on 8 or 16 workers took 253-273s against 156s in this loop (12M split, AI_USE #134)
 def Fit_Set(data:dict) -> dict:
     (train_x, train_y), (valid_x, valid_y), (test_x, test_y) = data["train"], data["valid"], data["test"]
-    scores = []
+    scores, probas = [], {}
     for g in GRID_LOGISTIC:
         #Regularization has no weight here
         if g["C"] == np.inf and g["l1_ratio"] > 0:
             continue
         proba = Logit_Pipeline(g).fit(train_x, train_y).predict_proba(valid_x)[:,1]
+        probas[str(g)] = proba
         scores.append((average_precision_score(y_true=valid_y, y_score=proba), roc_auc_score(y_true=valid_y, y_score=proba), g))
 
-    #best model by precision score
-    best_precision, best_roc, best_g = max(scores, key=lambda s: s[0])
+    #Top candidates by validation AP (their validation probabilities are already computed), then the selection
+    candidates = [(ap, roc, g, probas[str(g)]) for ap, roc, g in Top_Candidates(scores, TOP_K_CANDIDATES)]
+    selection = Select_Model(valid_y, candidates)
+    best_g = selection["BEST_G"]
 
     #Fresh pipeline per fit (stack the rows: + on numpy arrays adds the values instead)
     fit_data = {"train": (train_x, train_y),
@@ -94,12 +101,7 @@ def Fit_Set(data:dict) -> dict:
     output = {}
     for fit, (x, y) in fit_data.items():
         proba = Logit_Pipeline(best_g).fit(x, y).predict_proba(test_x)[:,1]
-        output[fit] = {"BEST_G": best_g,
-                       "VALID_PRECISION": best_precision,
-                       "VALID_ROC": best_roc,
-                       "PRECISION": average_precision_score(y_true=test_y, y_score=proba),
-                       "ROC": roc_auc_score(y_true=test_y, y_score=proba),
-                       "PROBA": proba}
+        output[fit] = Test_Scores(selection, test_y, proba)
     return output
 
 
@@ -109,13 +111,15 @@ def AUTO_LOGISTIC_REGRESSION(horizon:int = 3, winsor:bool = False)-> dict:
 
     result_test = {}
     curves = {fit: {} for fit in FITS}
-    for set_name, (label, x_key, y_key) in FEATURE_SETS.items():
-        data = {split: (prep_df[x_key.format(split)], prep_df[y_key.format(split)]) for split in ("train", "valid", "test")}
+    for set_name, label in FEATURE_SETS.items():
+        data = {split: prep_df[set_name][split] for split in ("train", "valid", "test")}
         output = Fit_Set(data)
         test_y = data["test"][1]
         for fit, suffix in FITS.items():
             scores = output[fit]
-            curves[fit][label] = (test_y, scores.pop("PROBA"))
+            proba = scores.pop("PROBA")
+            scores["FP_REASONS"] = FP_Reasons(prep_df[set_name]["REASON_TEST"], test_y, proba, scores["CUTOFF"])
+            curves[fit][label] = (test_y, proba)
             result_test[f"{set_name}_{suffix}"] = scores
 
     #CURVES: test labels and probabilities of the final models, one group per fit (one image each), read by the ROC / PR functions
@@ -125,7 +129,16 @@ def AUTO_LOGISTIC_REGRESSION(horizon:int = 3, winsor:bool = False)-> dict:
             "HORIZON": horizon,
             "WINSOR": winsor}
 
-#One row per horizon, data (raw / winsorized), feature set and fit: test AP and ROC AUC, validation AP, best settings
+#Selection and cut-off columns (SELECTION.py); runs saved before the selection step have none of them -> empty cells
+#   TOP_SET / CANDIDATES: grid points tied with the best validation AP / grid points compared; CHOSE_BEST_AP: the tie-break kept the best AP
+#   CUTOFF, VALID_CUTOFF_SCORE: cut-off chosen on validation and its CUTOFF_METRIC there
+#   test at that cut-off: FLAGGED, TP, FP, FN, TN, PRECISION_AT_CUTOFF, RECALL,
+#   FPR (healthy firms flagged), FNR (exits missed), FDR (flags that are wrong = 1 - precision), MCC, FBETA
+SELECTION_COLUMNS:Final = ["TOP_SET", "CANDIDATES", "CHOSE_BEST_AP", "CUTOFF_METRIC", "CUTOFF", "VALID_CUTOFF_SCORE",
+                           "FLAGGED", "TP", "FP", "FN", "TN", "PRECISION_AT_CUTOFF", "RECALL", "FPR", "FNR", "FDR", "MCC", "FBETA"]
+
+#One row per horizon, data (raw / winsorized), feature set and fit: test AP and ROC AUC, validation AP, chosen settings,
+#then the selection and the errors at the cut-off
 def Results_Table(result:dict) -> pl.DataFrame:
     rows = []
     for output in result.values():
@@ -140,8 +153,23 @@ def Results_Table(result:dict) -> pl.DataFrame:
                              "VALID_PRECISION": scores["VALID_PRECISION"], "VALID_ROC": scores["VALID_ROC"],
                              "TEST_ROWS": len(output["STATS"][set_name]["test"]),
                              "TEST_POSITIVES": int(output["STATS"][set_name]["test"].sum()),
-                             "BEST_G": str(scores["BEST_G"])})
-    return pl.DataFrame(rows)
+                             "BEST_G": str(scores["BEST_G"]),
+                             **{col: scores.get(col) for col in SELECTION_COLUMNS}})
+    return pl.DataFrame(rows, infer_schema_length=None)
+
+#False positives at the cut-off by exit reason: one row per horizon, data, feature set, fit and reason
+#(runs saved before FP_REASONS existed give no rows)
+def FP_Reasons_Table(result:dict) -> pl.DataFrame:
+    rows = []
+    for output in result.values():
+        data = output.get("DATA", "Winsorized" if output["WINSOR"] else "Asinh")
+        for set_name in FEATURE_SETS:
+            for fit, suffix in FITS.items():
+                reasons = output["RESULTS"][f"{set_name}_{suffix}"].get("FP_REASONS", {})
+                total = sum(reasons.values())
+                rows += [{"HORIZON": output["HORIZON"], "DATA": data, "SET": set_name, "FIT": fit,
+                          "REASON": r, "FP": n, "SHARE": n / total} for r, n in reasons.items()]
+    return pl.DataFrame(rows, infer_schema_length=None)
 
 
 def LOGISTIC_HANDLER(Horizons = HORIZONS)->dict:
@@ -162,9 +190,10 @@ def LOGISTIC_HANDLER(Horizons = HORIZONS)->dict:
 
     #Asinh vs winsorized across horizons, one image per fit; scores also saved as a table
     table = Results_Table(result)
-    table.write_csv(TABLES_DIR/f"Logistic_regression_test_scores_{MAX_GAP_MONTHS}_MAX_GAP.csv")
+    table.write_csv(TABLES_DIR/f"Logistic_regression_test_scores_{RUN_TAG}.csv")
+    FP_Reasons_Table(result).write_csv(TABLES_DIR/f"Logistic_regression_FP_reasons_{RUN_TAG}.csv")
     for fit in FITS:
-        Winsor_Comparison(table.filter(pl.col("FIT") == fit), model="Logistic regression", labels={k: v[0] for k, v in FEATURE_SETS.items()}, fit=fit)
+        Winsor_Comparison(table.filter(pl.col("FIT") == fit), model="Logistic regression", labels=FEATURE_SETS, fit=fit)
     return result
 
 if __name__ == "__main__":

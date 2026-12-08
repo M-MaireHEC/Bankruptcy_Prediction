@@ -1,9 +1,9 @@
 #Cleaner of the raw files
 from IMPORTS import *
-from CONFIG import NON_NEGATIVE_ASSETS, DATES_COL, PARQUET_DIR, PARQUET_NAMES, DELIST_CODES, MAX_GAP_MONTHS, HORIZONS, LAG_MONTH, QUARTERS, JOIN_LIST
+from CONFIG import NON_NEGATIVE_ASSETS, DATES_COL, PARQUET_DIR, PARQUET_NAMES, DELIST_CODES, MAX_GAP_MONTHS, HORIZONS, LAG_MONTH, QUARTERS, JOIN_LIST, FFILL_LIMIT
 from CONFIG import CLEAN_DATA_DIR, CRSP_DELIST_CODES, CRSP_DELIST_ACTIONS, CRSP_PRIORITY_REASONS, DISTRESS_PRIORITY, CRSP_SEVERITY, LINK_PRIMARY, LINK_TYPES, EXIT_FLAGS, MARKER_TOLERANCE_M, CAPS
 from STANDARD_NAMES import STANDARD_NAMES
-from RATIOS import Compute_Ratios, RATIOS
+from RATIOS import Compute_Ratios, Compute_Market_Ratios, RATIOS, LAGS_Q, GEOM_WINDOWS_M, EXRET_WINDOWS_M, SIGMA_WINDOW_M, PRICE_CAP
 
 def Join_Fill_Left(left: pl.DataFrame, right: pl.DataFrame, on: list = JOIN_LIST, how: str = "left") -> pl.DataFrame:
     common = [c for c in left.columns if c in right.columns and c not in on]
@@ -230,6 +230,81 @@ def Define_Market_Cap_Quarterlies(df: pl.DataFrame) -> pl.DataFrame:
         expr = pl.when(cond).then(pl.lit(b["NUM"])) if expr is None else expr.when(cond).then(pl.lit(b["NUM"]))
     return df.with_columns(expr.otherwise(None).alias("CAP"))
 
+#Lagged ratios per GVKEY up to a year: <ratio>_3M is the value 3 months (1 quarterly row) earlier, ..., <ratio>_12M 4 rows earlier
+#The master frame has one row per quarter: a lag of k quarters is shift(k), not shift(3k)
+#Sorted first: the join in Add_Exit_Labels does not keep the order
+#Null if the row k back is not exactly 3k months earlier (the firm has a gap), so a lag never reaches further back than its name
+def Shifter(df:pl.DataFrame, lags_q:dict = LAGS_Q) -> pl.DataFrame:
+    df = df.sort("GVKEY", "DATE")
+    exprs = []
+    for name, k in lags_q.items():
+        no_gap = pl.col("DATE").shift(k).over("GVKEY") == pl.col("DATE").dt.offset_by(f"-{3 * k}mo").dt.month_end()
+        exprs += [pl.when(no_gap).then(pl.col(ratio).shift(k).over("GVKEY")).otherwise(None).alias(f"{ratio}_{name}") for ratio in RATIOS]
+    return df.with_columns(exprs)
+
+#Geometric average monthly return over the past n months (current month + the n-1 before), on the MONTHLY returns file
+#Runs before the quarterly join: that join keeps only the quarter-end month, the two months in between would be lost
+#TOTAL_RETURN_M is in percent: mean of log(1 + r/100) over n months, back to a return with exp(...) - 1
+#Null if a month in the window has no return, or if the window crosses a gap (the row n-1 back is not n-1 months back)
+def GEOM_RET(ret_df:pl.DataFrame, windows:tuple = GEOM_WINDOWS_M) -> pl.DataFrame:
+    df = ret_df.sort("GVKEY", "DATE")
+    log_r = (pl.col("TOTAL_RETURN_M") / 100).log1p()
+    out = []
+    for n in windows:
+        no_gap = pl.col("DATE").shift(n - 1).over("GVKEY") == pl.col("DATE").dt.offset_by(f"-{n - 1}mo").dt.month_end()
+        mean_log = log_r.rolling_mean(window_size=n).over("GVKEY")
+        out.append(pl.when(no_gap).then(mean_log.exp() - 1).otherwise(None).alias(f"GEOM_RET_{n}M"))
+    return df.with_columns(out)
+
+#Market variables on the MONTHLY returns file (Shumway 2001; Campbell, Hilscher & Szilagyi 2008), before the quarterly join
+#   MKT_VALUE_M: price x shares outstanding (per ADR for ADRs), in millions like the balance sheet. Shares: monthly count (forward-filled up to 3 months),
+#      else the security file's quarterly count, else the latest quarterly Compustat count already available at that date
+#      (quarterly_df is redated, its DATE is when the filing is known, so no look-ahead; the monthly count is missing before 1998)
+#   Market return of a month: average return of the non-ADR firms weighted by their market value of the month before
+#   EXRET_<n>M: average monthly log return above the market over the past n months
+#   SIGMA_<n>M: standard deviation of the monthly log returns over the past n months, annualised (x sqrt(12))
+#   RSIZE: log of the firm's market value / total market value of the non-ADR firms that month
+#   PRICE_LOG: log of the share price, capped at PRICE_CAP dollars (only low prices carry distress information)
+#Windows: null if a month has no return or the window crosses a gap, like GEOM_RET
+def Market_Vars(ret_df:pl.DataFrame, quarterly_df:pl.DataFrame, exret_windows:tuple = EXRET_WINDOWS_M, sigma_window:int = SIGMA_WINDOW_M) -> pl.DataFrame:
+    df = ret_df.sort("GVKEY", "DATE")
+    filed_shares = (quarterly_df.select("GVKEY", "DATE", pl.col("SHARES_OUTSTANDING_Q").alias("_SHARES_FILED"))
+                    .drop_nulls().sort("DATE"))
+    df = (df.sort("DATE").join_asof(filed_shares, on="DATE", by="GVKEY", strategy="backward", tolerance="366d")
+            .sort("GVKEY", "DATE"))
+    shares = pl.coalesce((pl.col("SHARES_OUTSTANDING_M") / 1e6).forward_fill(limit=3).over("GVKEY"),
+                         pl.col("SHARES_OUTSTANDING_Q"), pl.col("_SHARES_FILED"))
+    #ADRs: the share count is in underlying shares, the price is per ADR (one ADR = ADR_RATIO_M shares), so divide by the ratio
+    #(without this a few foreign banks were worth several trillion dollars each). The ratio is often missing in older rows:
+    #filled from the firm's other months (forward, then backward)
+    adr = pl.col("ADR_RATIO_M").cast(pl.Float64, strict=False)
+    adr = pl.when(adr > 0).then(adr).otherwise(None).forward_fill().backward_fill().over("GVKEY")
+    df = df.with_columns(adr.alias("_ADR"))
+    shares = pl.when(pl.col("_ADR").is_not_null()).then(shares / pl.col("_ADR")).otherwise(shares)
+    price = pl.col("PRICE_CLOSE_M").abs()
+    df = df.with_columns(pl.when(price > 0).then(price * shares).otherwise(None).alias("MKT_VALUE_M"),
+                         (pl.col("TOTAL_RETURN_M") / 100).log1p().alias("_LOG_R"))
+    df = df.with_columns(pl.col("MKT_VALUE_M").shift(1).over("GVKEY").alias("_WEIGHT"))
+    #Weighted by last month's value only if the firm had a row exactly one month before
+    prev_ok = pl.col("DATE").shift(1).over("GVKEY") == pl.col("DATE").dt.offset_by("-1mo").dt.month_end()
+    df = df.with_columns(pl.when(prev_ok).then(pl.col("_WEIGHT")).otherwise(None).alias("_WEIGHT"))
+    #The market (return and total value) is the US-listed non-ADR stocks, as CHS use CRSP common shares
+    domestic = pl.col("_ADR").is_null()
+    w_ok = domestic & pl.col("_WEIGHT").is_not_null() & pl.col("_LOG_R").is_not_null()
+    market = (df.group_by("DATE")
+                .agg(((pl.col("TOTAL_RETURN_M") / 100 * pl.col("_WEIGHT")).filter(w_ok).sum()
+                      / pl.col("_WEIGHT").filter(w_ok).sum()).log1p().alias("_LOG_RM"),
+                     pl.col("MKT_VALUE_M").filter(domestic).sum().alias("_TOTAL_VALUE")))
+    df = df.join(market, on="DATE", how="left").sort("GVKEY", "DATE")
+    no_gap = lambda n: pl.col("DATE").shift(n - 1).over("GVKEY") == pl.col("DATE").dt.offset_by(f"-{n - 1}mo").dt.month_end()
+    excess = pl.col("_LOG_R") - pl.col("_LOG_RM")
+    out = [pl.when(no_gap(n)).then(excess.rolling_mean(window_size=n).over("GVKEY")).otherwise(None).alias(f"EXRET_{n}M")
+           for n in exret_windows]
+    out.append(pl.when(no_gap(sigma_window)).then(pl.col("_LOG_R").rolling_std(window_size=sigma_window).over("GVKEY") * 12 ** 0.5)
+                 .otherwise(None).alias(f"SIGMA_{sigma_window}M"))
+    out.append(pl.when(pl.col("MKT_VALUE_M") > 0).then((pl.col("MKT_VALUE_M") / pl.col("_TOTAL_VALUE")).log()).otherwise(None).alias("RSIZE"))
+    out.append(pl.when(price > 0).then(price.clip(upper_bound=PRICE_CAP).log()).otherwise(None).alias("PRICE_LOG"))
+    return df.with_columns(out).drop("_SHARES_FILED", "_ADR", "_LOG_R", "_WEIGHT", "_LOG_RM", "_TOTAL_VALUE")
 
 #Financials DataFrame with RET and Delistings
 def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFrame:
@@ -248,22 +323,30 @@ def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFram
     RET_DF = Pre_clean("Returns")
     #One share class per firm-month (otherwise firms with several classes appear twice)
     RET_DF = Keep_Primary_Issue(ret_df=RET_DF, link_df=Link_DF)
+    #Geometric returns on the monthly file, before the quarterly join drops the months in between
+    RET_DF = GEOM_RET(ret_df=RET_DF)
+    #Market value, excess returns, volatility, relative size and price, also on the monthly file
+    RET_DF = Market_Vars(ret_df=RET_DF, quarterly_df=Quarterly_df)
 
     #Exit timing per GVKEY (all deletion reasons)
     Events_DF = Exit_Events(ret_df=RET_DF, delist_df=Delist_DF, max_gap=max_gap)
 
     result = Join_Fill_Left(left=Quarterly_df,right=RET_DF, on=JOIN_LIST)
 
-    #Forward-fill per GVKEY (sorted first: the join does not keep the order)
+    #Forward-fill per GVKEY, at most FFILL_LIMIT rows (sorted first: the join does not keep the order)
     result = Order_GVKEY_DATE(df=result)
-    result = result.with_columns(pl.all().exclude("GVKEY","^EXIT_.*$").forward_fill().over("GVKEY"))
+    result = result.with_columns(pl.all().exclude("GVKEY","^EXIT_.*$").forward_fill(limit=FFILL_LIMIT).over("GVKEY"))
 
     #Compute Ratios
     result = Compute_Ratios(df=result)
-
+    #Ratios on market values (market leverage, NIMTA, CASHMTA, market-to-book) and book leverage
+    result = Compute_Market_Ratios(df=result)
 
     #Labels last, so they are never forward-filled
     result = Add_Exit_Labels(df=result, events_df=Events_DF, horizons=horizons)
+
+    #Shift ratios up to 1 year quarterly
+    result = Shifter(df=result)
 
     #save into parquet file
     result.write_parquet(CLEAN_DATA_DIR/f"master_{max_gap}.parquet")

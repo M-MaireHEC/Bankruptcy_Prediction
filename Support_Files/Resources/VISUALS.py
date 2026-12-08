@@ -6,7 +6,7 @@ from plotly.subplots import make_subplots
 from CONFIG import MAX_GAP_MONTHS, Visual_Dir
 
 #Model curve colours: fixed order, one per curve (blue, orange, aqua, yellow); reference lines in grey
-CURVE_COLORS:Final = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+CURVE_COLORS:Final = ["#257de0", "#f47230", "#00b894", "#f2a600", "#8e5bd6"]
 REFERENCE_GREY:Final = "#8c8c8c"
 
 
