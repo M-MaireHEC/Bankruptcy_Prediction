@@ -177,6 +177,7 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 148 | 2026-12-08 21:00 | ✨ Feature / Implementation | Finished SVM.py (scaler + RBF SVC, decision_function scores, asinh + winsor runs) and added GRID_SVM to CONFIG; smoke-tested on 12M |
 | 149 | 2026-12-08 21:07 | ✨ Feature / Implementation | Added the linear kernel to GRID_SVM (two sub-grids); linear points use LinearSVC because SVC(kernel='linear') took > 9 min at C=100 |
 | 150 | 2026-12-08 22:50 | 🐛 Debugging | 'Resorting to unclean kill browser' is Kaleido's Chromium shutdown, not joblib; SVM run fully saved, cache keys depend on loky memmapping |
+| 151 | 2026-12-16 09:38 | 💡 Opinion / Advice | Don't commit the joblib model cache (359 MB, 49k pickles); add Support_Files/Cache/ and __pycache__/ to .gitignore |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -2003,5 +2004,18 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - The warning comes from `choreographer` (the headless Chromium that Kaleido/plotly uses to export the charts) when it closes the browser. It is unrelated to joblib, which writes each grid result to disk when that fit returns, long before the charts.
 - Checked: 10 SVM run pickles (5 horizons × asinh/winsorized), the score and FP-reason tables (22:51) and 124 chart files exist; `Cache/SVM/SVM_Fit` holds 1,794 complete entries (44-point grid × 40 runs = 1,760, plus smoke tests).
 - Side finding: loky passes arrays > 1 MB to the workers as memmaps, and `Memory` (mmap_mode=None) hashes a memmap differently from a plain array. All 1,760 points are found with memmapped arguments, 0 with plain arrays. A rerun through `Parallel` with n_jobs ≠ 1 hits the cache; n_jobs=1 or direct calls would retrain. Same for the XGB / NN caches. Not changed (a fix would change every cache key).
+
+**Files changed:** `AI_USE.md`
+
+### #151 · 2026-12-16 09:38 · 💡 Opinion / Advice
+
+**Query**
+> Is uploading cache for models on github ok practice ?
+
+**Answer**
+- No. `Support_Files/Cache/` is 359 MB in 49,311 files (joblib `Memory` pickles). GitHub warns on files over 50 MB, blocks files over 100 MB and advises keeping repos under ~1 GB. Once committed, the files stay in the git history.
+- The cache can be rebuilt from code + data. Its keys depend on the code's path and on the arguments. Pickles are also unsafe to load from an untrusted source.
+- Recommended: add `Support_Files/Cache/` and `__pycache__/` to `.gitignore`. To share results, commit the small final outputs (score tables, figures), or put the trained models in a GitHub Release, Git LFS, Zenodo/Hugging Face, or DVC.
+- Nothing changed in the repo; the `.gitignore` edit is offered.
 
 **Files changed:** `AI_USE.md`
