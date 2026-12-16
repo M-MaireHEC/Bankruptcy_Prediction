@@ -178,6 +178,7 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 149 | 2026-12-08 21:07 | ✨ Feature / Implementation | Added the linear kernel to GRID_SVM (two sub-grids); linear points use LinearSVC because SVC(kernel='linear') took > 9 min at C=100 |
 | 150 | 2026-12-08 22:50 | 🐛 Debugging | 'Resorting to unclean kill browser' is Kaleido's Chromium shutdown, not joblib; SVM run fully saved, cache keys depend on loky memmapping |
 | 151 | 2026-12-16 09:38 | 💡 Opinion / Advice | Don't commit the joblib model cache (359 MB, 49k pickles); add Support_Files/Cache/ and __pycache__/ to .gitignore |
+| 152 | 2026-12-16 10:34 | 📝 Documentation / Writing | Added DOCUMENTATION/SVM_FLOW.md; README links the four model flow docs and lists the model files; fixed the stale SVM grid-size comment |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -2019,3 +2020,16 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Nothing changed in the repo; the `.gitignore` edit is offered.
 
 **Files changed:** `AI_USE.md`
+
+### #152 · 2026-12-16 10:34 · 📝 Documentation / Writing
+
+**Query**
+> update the documentation please. Add the SVM
+
+**Answer**
+- New `DOCUMENTATION/SVM_FLOW.md` in the same format as the XGB / NN docs: a mermaid flowchart (handler → AUTO_SVM → cached parallel grid → selection → two refits → test; redraw path; inside `SVM_Model`: LinearSVC for linear, SVC for RBF) plus "Reading it" notes. The notes cover median filling + flags, decision_function scores (the cut-off is not a probability), the two sub-grids, why LinearSVC is used, no extra refit for selection, cache, saved runs and FP reasons.
+- README: the Models table now gives each model's data and links its flow doc, plus one line on the shared pipeline. The repository layout now lists DATA_SPLIT, SELECTION, the four model files, main.py and DOCUMENTATION/.
+- The CONFIG comment said 14 + 40 grid points; the lists give 6×2 + 4×4×2 = 44 (matches #150). Fixed the comment.
+- Open point: `main.py` runs LR, NN and XGB but not `SVM_HANDLER`.
+
+**Files changed:** `DOCUMENTATION/SVM_FLOW.md`, `README.md`, `Support_Files/Resources/CONFIG.py`, `AI_USE.md`

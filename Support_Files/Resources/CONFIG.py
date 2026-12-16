@@ -339,7 +339,7 @@ GAMMA_SVM:Final = ["scale", 0.001, 0.01, 0.1]
 CLASS_WEIGHTS_SVM:Final = [None, "balanced"]
 
 #Two sub-grids: gamma is not used by the linear kernel, so it is left out there instead of repeating the same model
-#for every gamma (7 x 2 = 14 linear points + 5 x 4 x 2 = 40 RBF points)
+#for every gamma (6 x 2 = 12 linear points + 4 x 4 x 2 = 32 RBF points = 44)
 GRID_SVM:Final = ParameterGrid([
     {"kernel": ["linear"], "C": C_LINEAR_SVM, "class_weight": CLASS_WEIGHTS_SVM},
     {"kernel": ["rbf"], "C": C_SVM, "gamma": GAMMA_SVM, "class_weight": CLASS_WEIGHTS_SVM},

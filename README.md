@@ -83,12 +83,14 @@ The following design choices prevent look-ahead bias and label noise:
 
 ## Models
 
-| Model | Role |
-|---|---|
-| Logistic regression | Benchmark |
-| XGBoost | Gradient-boosted trees |
-| Support vector machine | Margin-based classifier |
-| Neural network | Non-linear learner |
+| Model | Role | Data | How it works |
+|---|---|---|---|
+| Logistic regression | Benchmark | Asinh ratios + flags; winsorized check | [LOGISTIC_REGRESSION_FLOW.md](DOCUMENTATION/LOGISTIC_REGRESSION_FLOW.md) |
+| XGBoost | Gradient-boosted trees | Raw ratios, gaps left as NaN | [XGB_FLOW.md](DOCUMENTATION/XGB_FLOW.md) |
+| Support vector machine | Margin-based classifier, linear and RBF kernels | Asinh ratios + flags; winsorized check | [SVM_FLOW.md](DOCUMENTATION/SVM_FLOW.md) |
+| Neural network | Non-linear learner | Asinh ratios + flags; winsorized check | [NEURAL_NETWORK_FLOW.md](DOCUMENTATION/NEURAL_NETWORK_FLOW.md) |
+
+All four follow the same steps for each horizon and feature set (PAPER, FULL, LAGS, MARKET): grid search on validation AP, selection of a model and cut-off (`SELECTION.py`), refit on train and on train + valid, then scores on test.
 
 ## Evaluation
 
@@ -107,7 +109,15 @@ Bankrupcy_Prediction/
 │       ├── RATIOS.py         # Financial ratios (ROA, current ratio, solvency, ...)
 │       ├── Data_Cleaner.py   # Builds the labelled firm-month dataset
 │       ├── Tools.py          # Shared helpers (reads the cleaned dataset, builds it if missing)
+│       ├── DATA_SPLIT.py     # Train / valid / test files per model and horizon, feature sets
+│       ├── SELECTION.py      # Model and cut-off selection after the grid search
+│       ├── LOGISTIC_REGRESSION.py
+│       ├── XGB.py
+│       ├── SVM.py
+│       ├── NEURAL_NETWORK.py
+│       ├── main.py           # Builds the data and runs the models
 │       └── VISUALS.py        # Figures for the report (HTML, SVG, PNG)
+├── DOCUMENTATION/            # One flowchart per model (*_FLOW.md)
 ├── AI_USE.md                 # Log of every AI-assisted request
 └── README.md
 ```
