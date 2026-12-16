@@ -172,6 +172,11 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 143 | 2026-12-08 15:13 | 📚 Explanation | Pre-1990s missing data does not shrink the samples (same rows in every set, gaps filled + flagged); run covers PAPER, FULL, LAGS, MARKET |
 | 144 | 2026-12-08 16:59 | 📊 Data & Modeling | Diagnosed test precision ~0.1: MARKET helps on validation, barely on test; base rate 5%, label mix and period shift between train and test |
 | 145 | 2026-12-08 17:02 | 💡 Opinion / Advice | Agreed to stop adding features / re-splitting: freeze the design, report the validation gains and the test-period shift as findings |
+| 146 | 2026-12-08 20:52 | 💡 Opinion / Advice | SVM from the XGB pipeline: mostly yes, but data prep, scaling, model/proba, caching and the refit step must change |
+| 147 | 2026-12-08 21:00 | 🔍 Code Review | Reviewed first SVM.py draft: only AUTO_SVM data loading changed; model, grid, cache, labels, file names and handler keys still XGBoost |
+| 148 | 2026-12-08 21:00 | ✨ Feature / Implementation | Finished SVM.py (scaler + RBF SVC, decision_function scores, asinh + winsor runs) and added GRID_SVM to CONFIG; smoke-tested on 12M |
+| 149 | 2026-12-08 21:07 | ✨ Feature / Implementation | Added the linear kernel to GRID_SVM (two sub-grids); linear points use LinearSVC because SVC(kernel='linear') took > 9 min at C=100 |
+| 150 | 2026-12-08 22:50 | 🐛 Debugging | 'Resorting to unclean kill browser' is Kaleido's Chromium shutdown, not joblib; SVM run fully saved, cache keys depend on loky memmapping |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -1931,5 +1936,72 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Advised freezing the design (four sets, current split) and reporting it as is: market and lagged information help consistently on validation, the paper ratios alone are weakest, and the gain mostly fails to carry over to 2016–2025.
 - The out-of-sample drop is itself a finding: different exit mix (more bankruptcies and liquidations, fewer exchange delistings) and a lower base rate; report AP next to the base rate so the numbers read fairly.
 - Walk-forward can be mentioned as a limitation / future work rather than run now.
+
+**Files changed:** `AI_USE.md`
+
+### #146 · 2026-12-08 20:52 · 💡 Opinion / Advice
+
+**Query**
+> I am pretty sure that I can copy the pipeline used for XGB and set model SVM by sklearn. Just need to change the name of function to be auto_SVM instead and SVM_handler. change grid name and create its special ParameterGrid. Am I right ?
+
+**Answer**
+- Mostly right: the skeleton (Fit_Set grid search → Top_Candidates → Select_Model → refit on train and train + valid → Test_Scores, handler, Run_File, Draw_Results) carries over.
+- But a rename is not enough. Data: SVC cannot take NaN, so load `model="SVM"` with `Prep_Data(winsor=..., flags=True)` (asinh + flags + median fill) and loop over winsor like LOGISTIC_HANDLER, not the raw XGBoost files.
+- Model: `make_pipeline(StandardScaler(), SVC(...))`; class_weight="balanced" directly; drop scale_pos_weight, n_estimators, early stopping, eval_set, device/GPU, `set_params(device="cpu")`.
+- Scores: use `decision_function` instead of `probability=True` (5x slower, internal CV, not deterministic); AP/ROC and the data-driven cut-offs in SELECTION.py work on any score.
+- Valid_Proba can simply reuse the fitted grid model; new CONFIG entries GRID_SVM, CACHE_VERSION_SVM; Results_Table label "DATA" and file names to "SVM".
+- Cost: ~17k train rows × ~300 cols (12M BROAD): RBF SVC is fine but each fit takes seconds–minutes; keep the grid small (C × gamma) or use LinearSVC.
+
+**Files changed:** `AI_USE.md`
+
+### #147 · 2026-12-08 21:00 · 🔍 Code Review
+
+**Query**
+> I already did some changes. Verify
+
+**Answer**
+- Correct so far: `AUTO_SVM` loads `model="SVM"` with `flags=True` and a `winsor` argument; the handler loops over winsor.
+- Still XGBoost: the model is `xgb.XGBClassifier` (no SVC, no StandardScaler, SVC not imported), grid `GRID_XGB`, `CACHE_VERSION_XGB` / `DEVICE_XGB`, early stopping, `best_iteration`, `set_params(device=...)`; no `GRID_SVM` in CONFIG.
+- Bugs: output hard-codes `"WINSOR": False, "DATA": "Raw"`; result key `f"{Horizon}M"` and `Run_File` ignore winsor, so the winsor run is overwritten; `Draw_Results` is inside the winsor loop; files and labels still say XGBoost (would overwrite the XGB results); handler/redraw still named `XGB_HANDLER` / `XGB_SVM`; `__main__` imports and runs XGB.
+- Stale comments (NaN gaps, trees) to update.
+
+**Files changed:** `AI_USE.md`
+
+### #148 · 2026-12-08 21:00 · ✨ Feature / Implementation
+
+**Query**
+> Yes, finish it
+
+**Answer**
+- Rewrote `SVM.py`: `SVM_Model` = StandardScaler + RBF `SVC` (class_weight from the grid); scores from `decision_function`; `SVM_Fit` returns (AP, ROC, g, validation scores), so no refit / `Check_Refit` for the bootstrap; disk cache with `CACHE_VERSION_SVM`.
+- Handler mirrors the logistic regression: asinh + flags and winsorized runs per horizon, keys `12M` / `12M_Winsorized`, one pickle per run, SVM file names and labels, Winsor_Comparison chart; `SVM_HANDLER`, `SVM_REDRAW`; `__main__` runs `SVM.SVM_HANDLER()`.
+- CONFIG: `GRID_SVM` (C 0.01–100 × gamma scale/0.001/0.01/0.1 × class_weight = 40 points), `CACHE_SIZE_SVM`, `CACHE_VERSION_SVM`; IMPORTS: `from sklearn.svm import SVC`.
+- Smoke test (12M, asinh, 2-point grid): runs end to end, ~5–8 s per fit, test AP 0.11–0.13, ROC 0.72–0.78.
+- Open point: the cut-off is chosen on the train-fit validation scores and reused for the train + valid refit; decision_function scale can shift more than probabilities do.
+
+**Files changed:** `Support_Files/Resources/SVM.py`, `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/IMPORTS.py`, `AI_USE.md`
+
+### #149 · 2026-12-08 21:07 · ✨ Feature / Implementation
+
+**Query**
+> I know it is not a hyperparameter per say but I would maybe consider to try 2 types of SVM and pass them trhough the parameter grid function : SVC linear and RBF (with the sklearn plot comparing SVC linear / LinearSVC / RBF / polynomial kernels)
+
+**Answer**
+- The kernel is a hyperparameter of SVC, so it goes in the grid. `GRID_SVM` is now `ParameterGrid([linear sub-grid, rbf sub-grid])`, so linear points don't repeat for every gamma: 14 linear (C 1e-4 to 100 × class_weight) + 40 RBF = 54 points.
+- Timing on 12M MARKET: SVC(kernel="linear") took 8 s at C=0.01, 29 s at C=1 and more than 9 min at C=100 (libsvm). LinearSVC (liblinear, primal, squared hinge) took 1–2 s at every C with the same validation AP (~0.375), so `SVM_Model` uses LinearSVC for "linear" and SVC for "rbf".
+- Smoke test (12M asinh, 2 linear + 1 RBF point): both kernels were selected depending on the feature set (linear for PAPER/LAGS/MARKET, RBF for FULL); test AP 0.10–0.13.
+- Added `C_LINEAR_SVM` and `MAX_ITER_SVM` to CONFIG, and `LinearSVC` to IMPORTS.
+
+**Files changed:** `Support_Files/Resources/CONFIG.py`, `Support_Files/Resources/SVM.py`, `Support_Files/Resources/IMPORTS.py`, `AI_USE.md`
+
+### #150 · 2026-12-08 22:50 · 🐛 Debugging
+
+**Query**
+> Resorting to unclean kill browser. finished the run. will job lib correctly save ?
+
+**Answer**
+- The warning comes from `choreographer` (the headless Chromium that Kaleido/plotly uses to export the charts) when it closes the browser. It is unrelated to joblib, which writes each grid result to disk when that fit returns, long before the charts.
+- Checked: 10 SVM run pickles (5 horizons × asinh/winsorized), the score and FP-reason tables (22:51) and 124 chart files exist; `Cache/SVM/SVM_Fit` holds 1,794 complete entries (44-point grid × 40 runs = 1,760, plus smoke tests).
+- Side finding: loky passes arrays > 1 MB to the workers as memmaps, and `Memory` (mmap_mode=None) hashes a memmap differently from a plain array. All 1,760 points are found with memmapped arguments, 0 with plain arrays. A rerun through `Parallel` with n_jobs ≠ 1 hits the cache; n_jobs=1 or direct calls would retrain. Same for the XGB / NN caches. Not changed (a fix would change every cache key).
 
 **Files changed:** `AI_USE.md`

@@ -9,6 +9,7 @@ import pyarrow.parquet as pq
 import plotly.express as px
 import plotly.graph_objects as go
 from sklearn.linear_model import LogisticRegression
+from sklearn.svm import SVC, LinearSVC
 import numpy as np
 from sklearn.metrics import average_precision_score, roc_auc_score
 from sklearn.base import clone, BaseEstimator, ClassifierMixin

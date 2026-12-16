@@ -326,6 +326,29 @@ GRID_XGB:Final = ParameterGrid({
 #Raise after changing XGB_Fit / XGB_Model in XGB.py so cached grid results are not reused
 CACHE_VERSION_XGB:Final = 1
 
+#SVM Hyper-Parameters (sklearn SVC on standardised asinh ratios + flags)
+#kernel: "linear" = straight boundary in the feature space, "rbf" = curved boundary (Gaussian kernel)
+#C: penalty on margin violations (small = wide, smooth margin; large = fits the training rows closely, slower to fit)
+C_SVM:Final = [0.01, 0.1, 1, 10]
+#Linear kernel: fits take 1-2 s, so C also goes lower (on 12M MARKET, AP barely moves from C=0.01 up)
+C_LINEAR_SVM:Final = [0.0001, 0.001] + C_SVM
+#Iteration cap of the LinearSVC solver
+MAX_ITER_SVM:Final = 5000
+#gamma: reach of one row's kernel ("scale" = 1 / (n_features * variance of x), sklearn's default); RBF only
+GAMMA_SVM:Final = ["scale", 0.001, 0.01, 0.1]
+CLASS_WEIGHTS_SVM:Final = [None, "balanced"]
+
+#Two sub-grids: gamma is not used by the linear kernel, so it is left out there instead of repeating the same model
+#for every gamma (7 x 2 = 14 linear points + 5 x 4 x 2 = 40 RBF points)
+GRID_SVM:Final = ParameterGrid([
+    {"kernel": ["linear"], "C": C_LINEAR_SVM, "class_weight": CLASS_WEIGHTS_SVM},
+    {"kernel": ["rbf"], "C": C_SVM, "gamma": GAMMA_SVM, "class_weight": CLASS_WEIGHTS_SVM},
+])
+#Kernel cache per fit in MB (sklearn default 200): larger = faster fits, times the number of grid workers in RAM
+CACHE_SIZE_SVM:Final = 1000
+#Raise after changing SVM_Fit / SVM_Model in SVM.py so cached grid results are not reused
+CACHE_VERSION_SVM:Final = 1
+
 #Model selection after the grid search (SELECTION.py), same for the three models
 #Candidates: the TOP_K_CANDIDATES grid points with the best validation AP; their validation probabilities feed the bootstrap
 TOP_K_CANDIDATES:Final = 50
