@@ -215,7 +215,7 @@ DISTRESS_DELIST:Final = ["INSUFFICIENT_CAPITAL", "INSUFFICIENT_FLOAT", "LOW_PRIC
 #Label scheme (DATA_SPLIT.Label_Sets), also part of the split, run, table and chart names so the two schemes do not overwrite each other
 #   "NARROW": 1 = bankruptcy / liquidation, distress delistings left out of the data (neither 0 nor 1)
 #   "BROAD":  1 = bankruptcy / liquidation / distress delisting (the "failure" of Campbell, Hilscher & Szilagyi 2008)
-LABEL_SCHEME:Final = "BROAD"
+LABEL_SCHEME:Final = "NARROW"
 #Name tag of the split files, runs, tables and charts: max gap + label scheme, e.g. 12_GAP_NARROW
 RUN_TAG:Final = f"{MAX_GAP_MONTHS}_GAP_{LABEL_SCHEME}"
 

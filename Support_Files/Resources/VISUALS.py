@@ -4,6 +4,7 @@ from sklearn.metrics import roc_curve, roc_auc_score, precision_recall_curve, av
 from Tools import Lazy_read
 from plotly.subplots import make_subplots
 from CONFIG import MAX_GAP_MONTHS, Visual_Dir
+from DATA_SPLIT import Label_Sets
 
 #Model curve colours: fixed order, one per curve (blue, orange, aqua, yellow); reference lines in grey
 CURVE_COLORS:Final = ["#257de0", "#f47230", "#00b894", "#f2a600", "#8e5bd6"]
@@ -27,13 +28,27 @@ def Liquidation_Histogram(show:bool=False):
     fig.update_layout(xaxis_title = "Exit date", yaxis_title = "Number of liquidations", title = f"Number of liquidation allowing a {MAX_GAP_MONTHS} months max gap")
     Save_Figure(fig, f"Liquidation_Histogram_{MAX_GAP_MONTHS}_max_gap", show, chart="HISTOGRAM")
 
-def Liquidation_Bankruptcy_Histogram(show:bool=False):
-    df = Lazy_read()
-    df = df.select("DATE","EXIT_FLAG").filter(pl.col("EXIT_FLAG").str.to_uppercase().is_in(["LIQUIDATION","BANKRUPTCY"])).collect()
-    fig = px.histogram(df, x="DATE", nbins=56, text_auto = True)
-    fig.update_layout(xaxis_title="Exit date", yaxis_title="Number of liquidations or bankruptcies",
-                      title=f"Number of liquidation and bankrupcties allowing a {MAX_GAP_MONTHS} months max gap")
-    Save_Figure(fig, f"Liquidation_Bankruptcy_Histogram_{MAX_GAP_MONTHS}_max_gap", show, chart="HISTOGRAM")
+#Every exit counted as a failure (OUTPUT = 1) under each label scheme (DATA_SPLIT.Label_Sets), one panel per scheme, stacked by reason
+#BROAD: bankruptcy, liquidation and distress delistings | NARROW: bankruptcy and liquidation only
+#Both panels share the bins and the y scale, so the bars compare directly; a reason keeps its colour in both panels
+def Failure_Histogram(schemes:tuple=("BROAD", "NARROW"), show:bool=False):
+    df = Lazy_read().select("DATE","EXIT_FLAG").with_columns(pl.col("EXIT_FLAG").str.to_uppercase()).collect()
+    panels, order = [], []
+    for scheme in schemes:
+        keep, _ = Label_Sets(scheme)
+        d = df.filter(pl.col("EXIT_FLAG").is_in(keep))
+        panels.append(d.with_columns(pl.lit(f"{scheme.capitalize()} definition ({len(d)} exits)").alias("Definition")))
+        order += [k for k in keep if k not in order]
+    df = pl.concat(panels).with_columns(pl.col("EXIT_FLAG").str.replace_all("_", " ").str.to_titlecase().alias("Exit reason"))
+    fig = px.histogram(df, x="DATE", color="Exit reason", facet_row="Definition", nbins=56,
+                       category_orders={"Exit reason": [k.replace("_", " ").title() for k in order],
+                                        "Definition": df["Definition"].unique(maintain_order=True).to_list()},
+                       color_discrete_sequence=CURVE_COLORS)
+    fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
+    fig.for_each_yaxis(lambda y: y.update(title="Number of failures"))
+    fig.update_layout(xaxis_title="Exit date", barmode="stack", template="simple_white", width=1000, height=800,
+                      title=f"Number of failures by definition, allowing a {MAX_GAP_MONTHS} months max gap")
+    Save_Figure(fig, f"Failure_Histogram_{'_'.join(schemes)}_{MAX_GAP_MONTHS}_max_gap", show, chart="HISTOGRAM")
 
 #Shared look of the model curves: white background, light grid, square plot on [0, 1] x [0, 1]
 #legend_top: put the legend in the top-right corner (PR curves) instead of bottom-right (ROC curves)
@@ -118,6 +133,6 @@ def Winsor_Comparison(table:pl.DataFrame, model:str, labels:dict, split:str="tes
     Save_Figure(fig, f"WINSOR_{model.replace(' ', '_')}_{split}{file_fit}", show, chart="WINSOR")
 
 if __name__ == "__main__":
-    Bankruptcy_Histogram(show=True)
-    Liquidation_Histogram(show=True)
-    Liquidation_Bankruptcy_Histogram(show=True)
+    Bankruptcy_Histogram(show=False)
+    Liquidation_Histogram(show=False)
+    Failure_Histogram(show=True)

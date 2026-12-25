@@ -179,6 +179,69 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 150 | 2026-12-08 22:50 | 🐛 Debugging | 'Resorting to unclean kill browser' is Kaleido's Chromium shutdown, not joblib; SVM run fully saved, cache keys depend on loky memmapping |
 | 151 | 2026-12-16 09:38 | 💡 Opinion / Advice | Don't commit the joblib model cache (359 MB, 49k pickles); add Support_Files/Cache/ and __pycache__/ to .gitignore |
 | 152 | 2026-12-16 10:34 | 📝 Documentation / Writing | Added DOCUMENTATION/SVM_FLOW.md; README links the four model flow docs and lists the model files; fixed the stale SVM grid-size comment |
+| 153 | 2026-12-16 10:55 | 🐛 Debugging | LaTeX report: \textcite is biblatex (undefined with SIAM/BibTeX) -> natbib \citet + plainnat; \\ after a heading has no line to end; .bib authors need 'and' |
+| 154 | 2026-12-16 11:01 | 🐛 Debugging | Must keep SIAM template/siamplain: author-name citations via a small \textcite{names}{key} macro around \cite (tested, 0 errors) |
+| 155 | 2026-12-16 12:03 | 📚 Explanation | Bold dirtytalk quotes: \textbf{\say{...}} (marks bold too) or \say{\textbf{...}} (words only); optional \bsay macro; tested in the SIAM copy |
+| 156 | 2026-12-16 16:41 | 📚 Explanation | Reference a figure: use \ref{fig:placeholder} (the figure's \label), not tab:foo; label after caption |
+| 157 | 2026-12-16 16:57 | 💡 Opinion / Advice | Replace month-by-month Mermaid timeline with a 4-row quarter table (or TikZ quarter-to-availability diagram) in LaTeX |
+| 158 | 2026-12-16 17:08 | ✨ Feature / Implementation | Failure histogram now counts every exit labelled 1 under LABEL_SCHEME (BROAD adds distress delistings), stacked by reason |
+| 159 | 2026-12-16 18:25 | ✨ Feature / Implementation | Failure_Histogram now draws BROAD and NARROW in one figure: two panels, shared bins and y scale, stacked by reason |
+| 160 | 2026-12-16 18:35 | 📚 Explanation | Two-level table header: \multirow{2}{*}{Reason} + \multicolumn{Definition} with \cmidrule(lr){2-3}, Narrow/Broad below |
+| 161 | 2026-12-16 18:36 | 🐛 Debugging | Table shows "2*Reason": multirow package not loaded, add \usepackage{multirow} to the preamble |
+| 162 | 2026-12-16 18:55 | 🐛 Debugging | Black bar beside the figure = overfull-box marker (image wider than \linewidth); fix with width<=\linewidth, \makebox or trimming the PNG's white margins |
+| 163 | 2026-12-16 19:11 | 📚 Explanation | Keep text after a figure: [H] (float package), \FloatBarrier (placeins) or \clearpage |
+| 164 | 2026-12-16 21:10 | 📝 Documentation / Writing | Compact LaTeX table of the 39 NN layer architectures: rows = shape pattern, columns = first-layer width, ticks + counts |
+| 165 | 2026-12-16 21:19 | 📝 Documentation / Writing | SVM hyperparameter table in the XGBoost/NN style: linear and RBF sub-grids side by side, 12 + 32 = 44 combinations |
+| 166 | 2026-12-16 21:20 | 📝 Documentation / Writing | Logistic regression hyperparameter table in the same style: 176 grid points, 156 fitted (C = inf only with l1_ratio = 0) |
+| 167 | 2026-12-16 21:22 | 🐛 Debugging | Gaps between tables: empty [] placement lets them go only on a float page, which spreads them out; use [ht] / [htbp] |
+| 168 | 2026-12-16 21:50 | 📝 Documentation / Writing | Table of data transformations per model (arcsinh + flags, winsorized version, median fill, standard scaler; XGBoost raw only) |
+| 169 | 2026-12-16 22:08 | 🔍 Code Review | Review of Data & Methodology section vs code: selection is by AP not accuracy, 0.05 is bootstrap level, Black Monday 1987, horizon example month, missing items |
+| 170 | 2026-12-16 22:14 | 📝 Documentation / Writing | Corrected Data & Methodology section (selection by AP + bootstrap, 1987, September, delisting priority, style) in DOCUMENTATION/Data_Methodology.tex |
+| 171 | 2026-12-17 10:27 | 📝 Documentation / Writing | TikZ flowchart summarising the Data & Methodology section (data → labels → split → data sets → preprocessing → grid → selection → test) |
+| 172 | 2026-12-17 11:34 | 🔍 Code Review | Gaps and code inconsistencies in the full Data & Methodology section |
+| 173 | 2026-12-17 11:47 | 📝 Documentation / Writing | Apply the review fixes to Data & Methodology and add a bankrupt-share table |
+| 174 | 2026-12-17 15:50 | 📊 Data & Modeling | Results tables per model and horizon, plus a false-positive summary (LaTeX) |
+| 175 | 2026-12-17 16:04 | 📊 Data & Modeling | Bold best value per column within each data transform; order sets PAPER → FULL → LAGS → MARKET |
+| 176 | 2026-12-17 16:08 | 📊 Data & Modeling | Add Narrow-definition results tables, Narrow above Broad per horizon, FP summary for both |
+| 177 | 2026-12-17 16:15 | 📊 Data & Modeling | Best configuration per model and data transform for each horizon (by test precision), Narrow then Broad |
+| 178 | 2026-12-17 16:17 | 🛠️ Simple Task | Move the best-configuration tables to their own .tex file |
+| 179 | 2026-12-17 16:27 | 🐛 Debugging | KeyError 'TRAIN' in SVM: LABEL_SCHEME switched to NARROW, no 3M NARROW split files exist |
+| 180 | 2026-12-17 16:30 | 🐛 Debugging | main.py at project root fails with No module named 'IMPORTS': add Resources to sys.path |
+| 181 | 2026-12-17 19:33 | 📊 Data & Modeling | Regenerate all results tables with the new complete NARROW runs (incl. SVM) |
+| 182 | 2026-12-18 10:14 | 📝 Documentation / Writing | Bold title row above the column names of every results table, caption moved below as commentary |
+| 183 | 2026-12-20 12:36 | 📝 Documentation / Writing | Fix results tables running past the margins of the SIAM report |
+| 184 | 2026-12-20 12:43 | 📝 Documentation / Writing | Full paste-back LaTeX document with the fixed tables |
+| 185 | 2026-12-20 12:51 | 📝 Documentation / Writing | Add TP/FP/FN/TN to the results tables, shown as landscape pages |
+| 186 | 2026-12-20 14:03 | 📊 Data & Modeling | Mean and SD rows in every results table, and a numbers check of the 3-month Results draft |
+| 187 | 2026-12-20 14:08 | 📝 Documentation / Writing | Correct the 3-month Results text with backed numbers and table references |
+| 188 | 2026-12-20 14:34 | 🔍 Code Review | Check the new winsorizing and benchmark paragraphs of the Results draft against the numbers |
+| 189 | 2026-12-20 14:37 | 📝 Documentation / Writing | Write the corrected winsorizing and benchmark paragraphs into the Results text |
+| 190 | 2026-12-20 14:38 | 📝 Documentation / Writing | Label the appendix and cite it for the winsorizing counts |
+| 191 | 2026-12-20 14:40 | 🐛 Debugging | Fix the winsorizing paragraph: counts were over all horizons, now 3-month only |
+| 192 | 2026-12-20 15:58 | 📊 Data & Modeling | Check the 6-month Results draft against the tables, add values and references, correct the claims |
+| 193 | 2026-12-20 16:03 | ✨ Feature / Implementation | Add error-correlation table, merge Narrow/Broad best tables into one portrait table per horizon placed before its text, structure Results with headings |
+| 194 | 2026-12-20 16:10 | ✨ Feature / Implementation | Make appendix per-model tables portrait, one table per model and horizon with Narrow/Broad panels |
+| 195 | 2026-12-20 16:12 | ✨ Feature / Implementation | Add a correlation matrix between metrics for every horizon (Narrow below, Broad above the diagonal) |
+| 196 | 2026-12-20 16:28 | 📝 Documentation / Writing | Draft a concise Results text (3M, 6M) with far fewer numbers, as a separate document to compare |
+| 197 | 2026-12-20 16:31 | 🛠️ Simple Task | Make the concise Results version the main Full_Document.tex |
+| 198 | 2026-12-22 13:58 | 🐛 Debugging | Split the correlation tables into separate Narrow and Broad matrices (the combined matrix was misleading) |
+| 199 | 2026-12-22 14:27 | 📊 Data & Modeling | Check and correct the 12-month Results text, add a winsorizing table (appendix), same table order for every horizon |
+| 200 | 2026-12-22 14:31 | 📝 Documentation / Writing | Reword the 3M and 6M sentences that said fewer false positives drive test precision |
+| 201 | 2026-12-22 14:31 | ⚙️ Setup & Config | Widen the text block of the SIAM document (5.1in to 6.5in) and enlarge the main tables |
+| 202 | 2026-12-22 14:34 | 🐛 Debugging | Fix tables printed above their section title (run-in headings of the SIAM class) and captions touching the table |
+| 203 | 2026-12-22 16:24 | 📝 Documentation / Writing | Complete and correct the 18-month Results draft |
+| 204 | 2026-12-23 10:14 | 📊 Data & Modeling | Complete the 24-month Results text, add accuracy, recall and F1 to the results tables |
+| 205 | 2026-12-23 10:29 | 💡 Opinion / Advice | Compare the samples and metrics of Shetty and Barboza with this project |
+| 206 | 2026-12-23 10:34 | 📚 Explanation | Explain how the ROC-AUC and balanced accuracy comparison with both papers was computed |
+| 207 | 2026-12-23 10:47 | 📝 Documentation / Writing | Review and correct the paragraph on class balance and accuracy, add it to the methodology |
+| 208 | 2026-12-23 10:53 | 📊 Data & Modeling | Add an appendix with the selected hyperparameters of each model |
+| 209 | 2026-12-23 11:00 | 💡 Opinion / Advice | Hyperparameters stay in the appendix only; do balanced class weights allow a comparison with the papers? |
+| 210 | 2026-12-25 09:50 | 📝 Documentation / Writing | Write the Implementation section, add appendices with the variable formulas and the model diagrams |
+| 211 | 2026-12-25 10:21 | 📝 Documentation / Writing | Describe the size class of PAPER in the report, correct the forward-fill and the source of returns |
+| 212 | 2026-12-25 10:24 | 📚 Explanation | What the CAP size class is and when it was added to the code |
+| 213 | 2026-12-25 10:25 | 📝 Documentation / Writing | Complete the description of the size class in the methodology |
+| 214 | 2026-12-25 10:27 | 📝 Documentation / Writing | Check the report for consistent terms, grammar and wording |
+| 215 | 2026-12-25 10:58 | 📝 Documentation / Writing | Remove the claim that results change only marginally between horizons |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -2033,3 +2096,835 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Open point: `main.py` runs LR, NN and XGB but not `SVM_HANDLER`.
 
 **Files changed:** `DOCUMENTATION/SVM_FLOW.md`, `README.md`, `Support_Files/Resources/CONFIG.py`, `AI_USE.md`
+
+### #153 · 2026-12-16 10:55 · 🐛 Debugging
+
+**Query**
+> @"C:\Users\marti\Downloads\ADA_Project.zip" I am writing the latex. Textcite does not do inline citations and \\ does not do a new line. how to fix ?
+
+**Answer**
+- Compiled the SIAM template (MiKTeX) and got both errors: `Undefined control sequence \textcite` and `There's no line here to end`.
+- `\textcite` is a biblatex command; the SIAM class uses BibTeX with numeric `siamplain`. Fix: `\usepackage[numbers,sort&compress]{natbib}` in ex_shared.tex, `\citet{key}` for "Shetty et al. [1]", `\cite{key}` for "[1]", and `\bibliographystyle{plainnat}`. With `siamplain`, `\citet` prints "(author?) [1]" (tested).
+- `\\` right after `\section{...}` has no line to end. Use a blank line for a new paragraph; `\\` only works after text.
+- .bib fix: authors must be separated by `and` (the commas made one author), `doi` without the `doi:` prefix, `Br{\'e}dart`, plus volume/number/pages.
+- Tested in a scratch copy only; the user's zip is unchanged.
+
+**Files changed:** `AI_USE.md`
+
+### #154 · 2026-12-16 11:01 · 🐛 Debugging
+
+**Query**
+> I need to use the SIAM template so no this is not possible.
+
+**Answer**
+- Keeping `siamplain` (numeric, no author data for natbib), the author name has to be typed. Added a macro in ex_shared.tex: `\newcommand{\textcite}[2]{#1~\cite{#2}}`, used as `\textcite{Shetty et al.}{Shetty2022}` -> "Shetty et al. [1]".
+- Compiled the scratch copy with the unchanged class and `siamplain`: 0 errors, SIAM-style reference list.
+- The `\\` fix (blank line for a new paragraph) and the .bib fix (`and` between authors) don't depend on the template and still apply.
+
+**Files changed:** `AI_USE.md`
+
+### #155 · 2026-12-16 12:03 · 📚 Explanation
+
+**Query**
+> how can I bold the citation from dirtytalk package ?
+
+**Answer**
+- `\say` only adds quotation marks and takes no formatting option. To make the quote bold, wrap it: `\textbf{\say{...}}` makes the words and the marks bold; `\say{\textbf{...}}` makes only the words bold.
+- Shortcut for repeated use: `\newcommand{\bsay}[1]{\textbf{\say{#1}}}` in ex_shared.tex; nested `\say` still switches to single quotes.
+- Compiled in the SIAM scratch copy: 0 errors, checked the rendered page.
+
+**Files changed:** `AI_USE.md`
+
+### #156 · 2026-12-16 16:41 · 📚 Explanation
+
+**Query**
+> how do I reference the number of the figure in here ? (pasted LaTeX: text with `Figure~\ref{tab:foo}` followed by a figure with `\label{fig:placeholder}`)
+
+**Answer**
+- `\ref` must use the key given in the figure's `\label`: `Figure~\ref{fig:placeholder}` (not `tab:foo`, which doesn't exist and prints ??).
+- Keep `\label` after `\caption` (already correct); rename the key to something meaningful, e.g. `fig:reporting_lag`, and use the same key in both places.
+- Compile twice so the number resolves; `\includegraphics` still needs a file name.
+
+**Files changed:** `AI_USE.md`
+
+### #157 · 2026-12-16 16:57 · 💡 Opinion / Advice
+
+**Query**
+> would I have a better way to represent this ? (pasted a Mermaid timeline listing every month of 1980 with its availability date: Q1 -> end of June, Q2 -> end of September, Q3 -> end of December, Q4 -> end of March next year)
+
+**Answer**
+- The timeline repeats the same date three times per quarter; the rule is per quarter, so a 4-row table (quarter, months, fiscal quarter end, data available) says it all and is native LaTeX (booktabs).
+- If a visual is wanted: a TikZ diagram with one time axis, a bar per quarter and an arrow to its availability date, showing the 3-month lag.
+- Gave code for both; recommended the table for the paper, plus a one-line generalization (data for quarter t usable from the end of quarter t+1).
+
+**Files changed:** `AI_USE.md`
+
+### #158 · 2026-12-16 17:08 · ✨ Feature / Implementation
+
+**Query**
+> could you please update in the visuals to take everything that is considered as bankruptcy instead of only tags liquidation and bankruptcy ?
+
+**Answer**
+- Replaced `Liquidation_Bankruptcy_Histogram` with `Failure_Histogram(scheme=LABEL_SCHEME)` in VISUALS.py: it takes the positive reasons from `DATA_SPLIT.Label_Sets`, so it always matches the model labels (BROAD: bankruptcy, liquidation, insufficient capital, insufficient float, low price; NARROW: bankruptcy and liquidation).
+- Bars are stacked and coloured by exit reason. The title gives the total, and the file name includes the scheme.
+- Generated both versions. BROAD has 4,657 exits (1,346 + 777 + 1,017 + 945 + 572), which matches the EXIT_FLAG counts. The PNG was checked visually.
+- The bankruptcy-only and liquidation-only histograms are unchanged. Both new files are saved in the `12_MAX_GAP_BROAD` folder because Visual_Dir follows CONFIG.LABEL_SCHEME.
+
+**Files changed:** `Support_Files/Resources/VISUALS.py`, `AI_USE.md`
+
+### #159 · 2026-12-16 18:25 · ✨ Feature / Implementation
+
+**Query**
+> can you make it please that it draws both Broad and Narrow definitions ?
+
+**Answer**
+- `Failure_Histogram(schemes=("BROAD", "NARROW"))` now draws one figure with one panel per definition (plotly facet_row). Each panel takes its reasons from `Label_Sets`.
+- The panels share the bins and the y scale, so the bars compare directly. A reason keeps its colour in both panels, and each panel label gives its total (BROAD 4,657 exits; NARROW 2,123 = 1,346 bankruptcies + 777 liquidations).
+- The output file is `Failure_Histogram_BROAD_NARROW_12_max_gap` (svg/png/html), saved in the `12_MAX_GAP_BROAD` folder. Generated and checked visually. Removed the now-unused LABEL_SCHEME import.
+- The single-scheme files from #158 are still on disk.
+
+**Files changed:** `Support_Files/Resources/VISUALS.py`, `AI_USE.md`
+
+### #160 · 2026-12-16 18:35 · 📚 Explanation
+
+**Query**
+> how do I make it so that the reason and definitions are column names too : (pasted a booktabs table of bankruptcy definitions: a "Definition" multicolumn over Narrow / Broad, with "Reason" on the second row inside the body)
+
+**Answer**
+- Put both header rows above `\midrule`. Use `\multirow{2}{*}{Reason}` in the first column so "Reason" spans both header rows, `\multicolumn{2}{c}{Definition}` over the two definition columns, and `\cmidrule(lr){2-3}` under "Definition" instead of a full `\midrule`.
+- Needs `\usepackage{multirow}`. Also suggested centred columns (`lcc`), a ✓/– alternative to Included/Not Included, and a `tab:` prefix on the label.
+
+**Files changed:** `AI_USE.md`
+
+### #161 · 2026-12-16 18:36 · 🐛 Debugging
+
+**Query**
+> (screenshot of the compiled table: the header cell prints "2*Reason" at the top instead of "Reason" centred over the two header rows)
+
+**Answer**
+- `\multirow` is undefined because the `multirow` package isn't loaded. LaTeX reports an "Undefined control sequence" error, skips the command and prints its arguments as text, which gives "2*Reason".
+- Fix: add `\usepackage{multirow}` to the preamble (next to booktabs, or in the shared preamble file) and recompile.
+- The rest of the table (cmidrule, Narrow/Broad header, centred columns) renders as intended.
+
+**Files changed:** `AI_USE.md`
+
+### #162 · 2026-12-16 18:55 · 🐛 Debugging
+
+**Query**
+> why does a black bar appear when I put width = 1.25 ? (screenshot of the two-panel failure histogram in the PDF with a black vertical bar in the right margin; `\includegraphics[width=1.25\linewidth]{Failure_Histogram.png}`)
+
+**Answer**
+- The bar is LaTeX's overfull-box marker. At 1.25\linewidth the image is wider than the text block, and the class (draft-style setting / `\overfullrule` > 0) draws a black rule wherever a line overflows. It isn't part of the figure.
+- Fixes: keep `width=\linewidth`; or let it overflow symmetrically with `\makebox[\linewidth][c]{\includegraphics[width=1.25\linewidth]{...}}` (no overfull box, so no bar); or cut the PNG's white margins with `trim=... , clip`.
+- The real reason it looks small is the white margin plotly puts around the plot. Offered to tighten the figure margins in VISUALS.py.
+
+**Files changed:** `AI_USE.md`
+
+### #163 · 2026-12-16 19:11 · 📚 Explanation
+
+**Query**
+> how can I force a text to be after the figure ?
+
+**Answer**
+- Figures float, so LaTeX may move them past the following text. Three ways to stop that:
+- `\begin{figure}[H]` with `\usepackage{float}` pins the figure exactly where it is in the source, so the text after it stays after it. Simplest option, but it can leave white space at page bottoms.
+- `\FloatBarrier` (from `\usepackage{placeins}`) placed after the figure lets it float but makes it print before anything that follows. `[section]` option does this at every section.
+- `\clearpage` flushes all pending floats but starts a new page. Mentioned `[!htbp]` as the softer default.
+
+**Files changed:** `AI_USE.md`
+
+### #164 · 2026-12-16 21:10 · 📝 Documentation / Writing
+
+**Query**
+> can you please make me a table of all combinations of Neural Networks ? Something quite readable and compact possible ?
+> (follow-up during the turn: "sorry meant the layers:")
+
+**Answer**
+- Read `LAYERS_NEURAL_NETWORK` in CONFIG.py: 39 distinct architectures (1–3 hidden layers; 4- and 5-layer lists are commented out).
+- LaTeX booktabs table: one row per shape pattern, (n), (n, n), (n, n/2), (n, n, n), (n, n/2, n/2), (n, n/2, n/4); one column per first-layer width n = 1…128 with ✓ marks; a count column (7, 7, 7, 7, 6, 5 = 39).
+- After the follow-up, dropped the second table of other settings (activations, batch size, lr, epochs). The full grid size (39 × 3 activations × 2 batch sizes = 234) is mentioned in the reply as text only.
+- Not compiled: local MiKTeX hung with no output, so the run was stopped. Needs booktabs, multirow, amssymb.
+
+**Files changed:** `AI_USE.md`
+
+### #165 · 2026-12-16 21:19 · 📝 Documentation / Writing
+
+**Query**
+> can you make the table for SVM followinf what I have done here for others ? (pasted the user's LaTeX hyperparameter tables for XGBoost and the neural network, plus the NN layer table)
+
+**Answer**
+- Read GRID_SVM in CONFIG.py. It has two sub-grids: linear (LinearSVC, C in {0.0001, 0.001, 0.01, 0.1, 1, 10}, max 5000 iterations, class weights) = 12, and RBF (SVC, C in {0.01, 0.1, 1, 10}, gamma in {scale, 0.001, 0.01, 0.1}, class weights) = 32. Total 44.
+- Wrote the table in the same booktabs style, with one value column per kernel ("–" where a setting does not apply) and subtotal and total rows.
+- Pointed out that the pasted tables end with `\midrule` rather than `\bottomrule`, and that their labels contain spaces.
+- Not compiled.
+
+**Files changed:** `AI_USE.md`
+
+### #166 · 2026-12-16 21:20 · 📝 Documentation / Writing
+
+**Query**
+> now do the same for logistic regression
+
+**Answer**
+- From CONFIG.py: C in {0.001, 0.01, 0.1, 1, 10, 100, 1000, inf}, l1_ratio from 0 to 1 in steps of 0.1 (11 values), class weights {None, balanced}, max 5000 iterations. That is 8 × 11 × 2 = 176 grid points.
+- LOGISTIC_REGRESSION.py skips C = inf with l1_ratio > 0 (no penalty, so the mix is meaningless), leaving 7 × 11 × 2 + 2 = 156 fitted models. The table reports 156 and explains it in the caption.
+- Same booktabs style as the XGBoost/NN/SVM tables, with a `tab:` label without spaces. Not compiled.
+
+**Files changed:** `AI_USE.md`
+
+### #167 · 2026-12-16 21:22 · 🐛 Debugging
+
+**Query**
+> why these have gaps and others no ? because you added the ht ? (screenshot: XGBoost and Neural Network tables on a page with a large blank gap between them)
+
+**Answer**
+- Yes. The user's tables use `\begin{table}[]`: an empty placement list allows neither here, top nor bottom, so LaTeX can only put them on a float page, which it builds when `\FloatBarrier` / `\clearpage` flushes them.
+- A float page spreads its floats over the page height (stretchable spacing between floats), which produces the big gaps. The SVM and logit tables have `[ht]`, so they sit in the text flow.
+- Fix: replace `[]` with `[ht]` (or `[htbp]`, which keeps `p` as a fallback) on the XGBoost and NN tables.
+
+**Files changed:** `AI_USE.md`
+
+### #168 · 2026-12-16 21:50 · 📝 Documentation / Writing
+
+**Query**
+> can you please make the table of data transformations per model ? arcsinh, winsor, Standard scaler. (context paragraph: forward-fill max 1 month, arcsinh because of negative ratios, each data set has a winsorized version as described by Table~\ref{})
+
+**Answer**
+- Checked DATA_SPLIT.py and the model files. Logit, SVM and NN get arcsinh ratios with 1%/99% tail flags and missing flags (cut-offs from train), and a separate winsorized run on raw ratios clipped at the train 1%/99% quantiles. Missing values are filled with the train median; StandardScaler is fitted on train.
+- XGBoost gets raw ratios only: no arcsinh, no winsorized run, no scaling, NaN kept, because trees split on rank order.
+- Wrote a booktabs table (rows = transformation, columns = model, ✓ / –) with the label `tab:data_transformations` for the `\ref{}`.
+- Pointed out that the paragraph's "each data set has a winsorized version" is not true for XGBoost; suggested wording.
+- Not compiled.
+
+**Files changed:** `AI_USE.md`
+
+### #169 · 2026-12-16 22:08 · 🔍 Code Review
+
+**Query**
+> anything missing out ? (pasted the full LaTeX "Data & Methodology" section, condensed: data sources, reporting lag, delisting reasons and bankruptcy definitions, max gap, histogram, data split, models and hyperparameter tables, model selection, feature configurations, horizons, transformations)
+
+**Answer**
+- Checked against CONFIG.py, SELECTION.py, Data_Cleaner.py and DATA_SPLIT.py. Errors found:
+  - Model selection is by validation AP, not accuracy.
+  - 0.05 is the significance level of the paired bootstrap interval of AP_best − AP_other, not a tolerance on the difference.
+  - The MCC tie-break also sets the cut-off that is later applied to test.
+  - Black Monday was October 1987, not 1982.
+  - In the horizon example, 3 months before a December 1982 last trading month is September 1982, not October.
+- Missing items:
+  - How the other exits are labelled: acquisitions and survivors are 0; NARROW drops distress delistings entirely.
+  - Early stopping on validation AP for NN and XGBoost.
+  - The refit on train + valid.
+  - Evaluation metrics (AP, ROC AUC, MCC at cut-off).
+  - Class imbalance and class weights.
+  - Tail flags.
+  - CRSP/Compustat priority stated loosely: distress reasons win whichever source gives them.
+  - The 3-month reporting lag only covers quarterly data.
+- LaTeX/style fixes: `\bottomrule` in the XGBoost/NN tables, labels without spaces, `Table~\ref` without a space, "histogram~\ref" → "Figure~\ref", the 1.25\linewidth figure, typos (Computstat, accuraccy, "Should be differences be").
+- No files edited apart from this log.
+
+**Files changed:** `AI_USE.md`
+
+### #170 · 2026-12-16 22:14 · 📝 Documentation / Writing
+
+**Query**
+> correct the style and statements that are not consistent with the code
+
+**Answer**
+- The paper source isn't in the repo, so I wrote the corrected section to `DOCUMENTATION/Data_Methodology.tex` for the user to paste into the paper.
+- Statements fixed to match the code:
+  - Model selection by validation AP, with 1,000 paired bootstrap resamples at the 5% level and the MCC tie-break; the cut-off is reused on test.
+  - Delisting priority: distress reasons win from either source; CRSP is used for acquisitions, Compustat otherwise.
+  - Black Monday October 1987.
+  - Horizon example: September 1982.
+  - SVB failure 2023 (the pasted text said 2022).
+  - Unknown/unspecified reasons removed.
+- Style fixes:
+  - `\bottomrule` and labels without spaces (`tab:xgb_hyperparameters`, `tab:nn_hyperparameters`); `[ht]` on the missing-values table.
+  - `Table~\ref` / `Figure~\ref`; histogram at `\linewidth`; $10^{-3}$.
+  - Typos and grammar; 2,123 / 4,657; a sentence introducing the hyperparameter tables.
+- Missing items from #169 (labels of non-bankrupt exits, early stopping, refit, metrics) were not added because they weren't asked for. Not compiled.
+
+**Files changed:** `DOCUMENTATION/Data_Methodology.tex`, `AI_USE.md`
+
+### #171 · 2026-12-17 10:27 · 📝 Documentation / Writing
+
+**Query**
+> can you create the figure that would resume the points discussed ? (pasted the updated Data & Methodology section ending with "Figure~\ref{} resumes all points previously discussed.")
+
+**Answer**
+- Drew a TikZ flowchart with one row per stage and stage names in a left column: data (CRSP + Compustat, 3-month lag), exit labels (priority, max gap, Narrow/Broad), split (box widths proportional to 36/10/10 years), data sets (PAPER ⊂ FULL ⊂ LAGS ⊂ MARKET × horizons), preprocessing (left box for logit/SVM/NN, right box for XGBoost), the four grid searches with their combination counts, selection on validation (AP → bootstrap ties → MCC + cut-off), and evaluation (refit on train and train + valid, test metrics).
+- Compiled with MiKTeX at a 13 cm text width: no errors, no overfull boxes. Switched the boxes to `align=flush center` because `align=center` balanced lines and hyphenated, and shortened the texts so each line fits.
+- Saved as `DOCUMENTATION/Methodology_Summary_Figure.tex` (label `fig:methodology_summary`) plus a preview PDF. Needs tikz with the positioning and arrows.meta libraries.
+- Suggested "summarises" instead of "resumes", and rewording the "Each best model is tested..." sentence.
+
+**Files changed:** `DOCUMENTATION/Methodology_Summary_Figure.tex`, `DOCUMENTATION/Methodology_Summary_Figure_preview.pdf`, `AI_USE.md`
+
+### #172 · 2026-12-17 11:34 · 🔍 Code Review
+
+**Query**
+> something that you believe could be missing ? (condensed: pasted the full Data & Methodology section, including the new discussion and pitfalls paragraphs and the summary figure)
+
+**Answer**
+- Inconsistencies with the code: the label is "exactly h months before exit", not "within the next h months". The selection does not require a model to be significantly better: ties are models not significantly lower, then MCC. The text also mentions "Belgian ratios" without introducing them.
+- Missing items: what happens to the other exits (label 0; under Narrow, distress delistings are dropped); early stopping on validation (NN: AP, patience 10; XGB: 50 trees), with the epochs/trees reused in the refits; NN Adam + BCE; SVM decision scores; the class-imbalance weights; and sample sizes per split, horizon and configuration.
+- Also missing: metric definitions, how configurations are compared on test (significance), a ratio-definitions appendix, and the language fixes in the last two paragraphs.
+
+**Files changed:** `AI_USE.md`
+
+### #173 · 2026-12-17 11:47 · 📝 Documentation / Writing
+
+**Query**
+> (condensed) Replies to each point of the #172 review: correct the "within the next h months" horizon wording; argue that rolling horizons 1–24 are out of scope and only marginally better; correct the language on model selection; asked for a recommendation on "Belgian ratios"; add a label 0/1 sentence (draft given) next to the definitions; early stopping, NN training, SVM scores and metrics go in the Implementation section; skip class imbalance and the test comparison; ratio definitions go in an appendix; split overlap is already written; create a table of the bankrupt share in each split from the stats the models print; fix the language in the last two paragraphs.
+
+**Answer**
+- Recomputed firms and bankrupt share per split × horizon × definition with the Prep_Data logic (rows complete on the PAPER ratios), in memory. The Narrow split files on disk date from 7 Dec and 3M is missing, but they matched for the other horizons. Rows are identical across configurations.
+- Added `tab:sample_sizes` (two panels, Narrow and Broad). It was compiled at a 13 cm text width: no errors, no overfull boxes.
+- Horizon is now "exactly h months"; the selection sentence is corrected; Shetty et al.'s Belgian three-ratio set is introduced at PAPER and referred to in the discussion; the rolling horizon is left as future work with the user's scope and marginal-gain argument.
+- The user's label sentence contradicted the code: under Narrow, insufficient-capital (and float, low price) firms are removed, not labelled 0 (`Label_Sets`). Wrote it that way and changed Table 1 to "Removed".
+- Rewrote the last two paragraphs: grammar, quotes, and the 24 + 12 + 3 = 39 months arithmetic instead of "4 years".
+
+**Files changed:** `DOCUMENTATION/Data_Methodology.tex`, `AI_USE.md`
+
+### #174 · 2026-12-17 15:50 · 📊 Data & Modeling
+
+**Query**
+> Can you please make the tables for results. One table per model per horizons. Include Data, Set, FIT, TEST precision, Test ROC, Valid precision, FPR as %, FNR as %. A resume of Number of FP per model per horizon.
+
+**Answer**
+- Added `TABLES.py`, which reads the `*_test_scores_12_GAP_BROAD.csv` files and writes `DOCUMENTATION/Results_Tables.tex`: 20 booktabs tables (4 models × 5 horizons), with Data, Set, Fit, test precision, test ROC, valid precision, FPR %, FNR %. The best test precision in each table is in bold.
+- The FP summary table has Panel A (FP of the configuration with the highest validation precision, refitted on train + valid) and Panel B (min–max FP over all configurations).
+- Used GAP_BROAD only, because it is the only definition with all four models (no SVM run for NARROW). Another run tag can be passed as an argument.
+- Checked that a pdflatex preview compiles (11 pages, no errors). Needs `booktabs` and `placeins`.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `AI_USE.md`
+
+### #175 · 2026-12-17 16:04 · 📊 Data & Modeling
+
+**Query**
+> Is it possible to mark the best values as you did for precision for other cols per data type. So one for Winsorized and one for asinh. Also make it that it goes from most constrained configuration so Paper -> FULL -> LAGS -> MARKET. keep it per Winsored and ASINH.
+
+**Answer**
+- `TABLES.py` now bolds the best value of every metric column within each data transform (Winsorized, Asinh; Raw for XGBoost): highest test precision, test ROC and valid precision, lowest FPR and FNR. It compares the rounded values shown, so ties are all bold. Valid precision is often bold on both fits, because they share the same validation score.
+- Sets are now in the order PAPER → FULL → LAGS → MARKET, still grouped by data transform. The caption explains the bolding.
+- Regenerated `Results_Tables.tex`, and the preview compiles.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `AI_USE.md`
+
+### #176 · 2026-12-17 16:08 · 📊 Data & Modeling
+
+**Query**
+> do the same tables for the NARROW definition. Make it per horizon first Narrow then Broad under.
+
+**Answer**
+- `TABLES.py` now reads both the `12_GAP_NARROW` and `12_GAP_BROAD` CSVs. For each model and horizon, it writes the Narrow table and then the Broad table, with a `\FloatBarrier` after each horizon. It has the same columns, bolding and set order. Each caption gives the definition.
+- There are 33 tables in total. Narrow has no SVM run and no 3-month horizon, and it only has PAPER and FULL sets (older Dec 7 runs).
+- The FP summary now has a Definition column (Narrow, Broad) in both panels. Runs that are missing show "--".
+- Flagged: for Neural Network Narrow, some configurations flag almost nothing (FP = 47 at 12M, FP = 0 at 24M), which suggests a degenerate cutoff.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `AI_USE.md`
+
+### #177 · 2026-12-17 16:15 · 📊 Data & Modeling
+
+**Query**
+> Can you make a table that would per horizon take the best models per horizon all in one per best test precision. Ex: Winsorized Market for logistic regression at 3months. have it for both winsorized and asinh. is my request clear ?
+
+**Answer**
+- Yes, the request was clear. Added `Best_Per_Horizon_Table` to `TABLES.py`. For each horizon and definition (Narrow above Broad), it gives one row per model and data transform with the set and fit that have the highest test precision. XGBoost has a Raw row, LR/NN/SVM have Winsorized and Asinh rows.
+- Columns: Model, Data, Set, Fit, test precision, test ROC, valid precision, FPR %, FNR %, FP. The best value in each column is bold across the whole table. Font is footnotesize so it fits the page.
+- 9 new tables under "Best configurations per horizon", before the FP summary. Preview compiles with no overfull boxes.
+- Caveat: choosing on test precision is selection on the test set. The degenerate NN Narrow 12M row (FP = 47, FNR 90%) wins on test precision.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `AI_USE.md`
+
+### #178 · 2026-12-17 16:17 · 🛠️ Simple Task
+
+**Query**
+> add it to a separate file please
+
+**Answer**
+- `TABLES.py` now writes the 9 best-configuration-per-horizon tables to `DOCUMENTATION/Best_Configurations_Tables.tex`. `Results_Tables.tex` keeps the 33 per-model tables and the FP summary.
+- One run of the script writes both files. Both compile on their own (3 and 15 pages, no errors).
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `AI_USE.md`
+
+### #179 · 2026-12-17 16:27 · 🐛 Debugging
+
+**Query**
+> I just moved main and everything broke: [traceback: running `SVM.py` → `AUTO_SVM` → `Prep_Data` raises `KeyError: 'TRAIN'` on `df_dict[f"{s.upper()}{suffix}"]`] what happened ?
+
+**Answer**
+- Moving `main.py` is not the cause, because every path in `CONFIG.py` is built from `__file__`.
+- The cause is the uncommitted change `LABEL_SCHEME = "NARROW"` in `CONFIG.py`. `SVM_HANDLER` starts at horizon 3, but `Split Data/SVM/` has no `3M_12_GAP_NARROW_*` files (NARROW splits only exist for 6–24M; the earlier NARROW runs had no 3M). `Load_Data_Split` silently skips missing files, so it returns an empty dict, and `Prep_Data` fails on `"TRAIN"`.
+- Fix: run `Split_Data()` once with NARROW (`main.py` does this, but running `SVM.py` directly doesn't), or set `LABEL_SCHEME` back to "BROAD".
+- Suggested: make `Load_Data_Split` raise a clear error naming the missing file instead of returning an empty dict.
+
+**Files changed:** `AI_USE.md`
+
+### #180 · 2026-12-17 16:30 · 🐛 Debugging
+
+**Query**
+> when I try to run main : [traceback: `main.py` line 2 `from Support_Files.Resources.LOGISTIC_REGRESSION import LOGISTIC_HANDLER` → `LOGISTIC_REGRESSION.py` line 3 `from IMPORTS import *` → `ModuleNotFoundError: No module named 'IMPORTS'`]
+
+**Answer**
+- Cause: the Resources modules import each other by bare name (`from IMPORTS import *`, `import SVM`). That only works when `Support_Files/Resources` is on `sys.path`, which was true while `main.py` lived there. From the project root it is not.
+- Fix: `main.py` now adds `Support_Files/Resources` to `sys.path` and imports the modules by bare name, so each module is loaded once (not twice, as `CONFIG` and `Support_Files.Resources.CONFIG`).
+- Added an `if __name__ == "__main__":` guard, so the Windows parallel worker processes cannot rerun the pipeline.
+- Checked: all four handlers import from the root. The full pipeline was not run.
+
+**Files changed:** `main.py`, `AI_USE.md`
+
+### #181 · 2026-12-17 19:33 · 📊 Data & Modeling
+
+**Query**
+> ran the narrow as SVM was not in there. Could you please update all tables ?
+
+**Answer**
+- The new NARROW CSVs (Dec 17) cover all four models, horizons 3–24 and all four sets, so Narrow now matches Broad.
+- Reran `TABLES.py`. `Results_Tables.tex` now has 40 per-model tables plus the FP summary, with no "--" left. `Best_Configurations_Tables.tex` has 10 tables (Narrow + Broad × 5 horizons). Both compile with no errors and no overfull boxes.
+- The two degenerate Neural Network Narrow rows are still in the new run, with the same values: 12M Winsorized FULL train + valid (69 flagged, FNR 90%) and 24M Winsorized PAPER train + valid (0 flagged). This is possibly from the NN disk cache.
+
+**Files changed:** `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `AI_USE.md`
+
+### #182 · 2026-12-18 10:14 · 📝 Documentation / Writing
+
+**Query**
+> can each table have a clear Title and the commentary below ? For example and overarching 3 Months Horizon in Bold just above the cols Model Data Set Fit Test precision ROC, etc
+
+**Answer**
+- Added `Titled()` to `TABLES.py`. Every table now has a bold title row across all columns, between the top rule and the column names. The caption (test set size and what bold means) moved under the table as the commentary.
+- Titles: "Logistic Regression: 3-Month Horizon, Narrow Definition" (per-model tables), "3-Month Horizon, Narrow Definition" (best-configuration tables), "False Positives on the Test Set" (summary).
+- Regenerated both .tex files. Both compile with no errors or overfull boxes.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `AI_USE.md`
+
+### #183 · 2026-12-20 12:36 · 📝 Documentation / Writing
+
+**Query**
+> Can you please fix this document as part of the table is outside of the margins ? (followed by the full LaTeX source of the SIAM report, condensed here)
+
+**Answer**
+- The 10-column best-configuration tables (~435pt), the 8-column appendix tables (~380pt) and the false-positive summary (~436pt) were wider than the SIAM text width (~370pt).
+- Fixed in the generator `TABLES.py`, not by hand: two-line column headers (Test / precision, FPR / (%)), "train+valid", "Logistic Reg." / "Neural Net." in the best tables, tighter column spacing, footnotesize for the FP summary.
+- Added a `\FitTable` macro (defined at the top of each generated file, needs graphicx): it shrinks a table to the line width only when it is still too wide. 11 tables now scale to 93-96%, the rest are untouched.
+- Regenerated both .tex files. A test compile at 5.125in text width gives no errors and no overfull boxes. Not compiled with the real siamart class (not installed locally).
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `AI_USE.md`
+
+### #184 · 2026-12-20 12:43 · 📝 Documentation / Writing
+
+**Query**
+> please give a paste back solution of the whole document.
+
+**Answer**
+- Assembled the whole report in `DOCUMENTATION/Full_Document.tex` (2,000+ lines): the user's text unchanged, with the regenerated Results and appendix tables in place.
+- A full test compile showed three hand-written methodology tables were also too wide. Fixed them: "Total Number of Hyperparameter Combinations" became "Total Combinations" in the 4 hyperparameter tables, and the data-transformations table is now `\small` with tighter columns.
+- Test compile (article class at SIAM's 5.125in width, 10pt, stand-ins for the siamart and ex_shared macros): no errors, no overfull boxes, 56 pages. Not compiled with the real siamart class.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex` (new), `AI_USE.md`
+
+### #185 · 2026-12-20 12:51 · 📝 Documentation / Writing
+
+**Query**
+> would it possible to have also the Fn and other elements of confusion matrix inside the tables ? maybe considering to have these pages specially in landscape or put the table in landscape
+
+**Answer**
+- The test score CSVs already hold TP, FP, FN, TN at the validation cut-off. `TABLES.py` now adds all four under a "Test confusion matrix" header in the best-configuration and per-model tables. Bold marks the most TP/TN and the fewest FP/FN.
+- These 50 tables are now `sidewaystable` (rotating package), one landscape page each, at `\small` with full model names and "train + valid" restored. The FP summary stays portrait.
+- Refactored the shared formatting into `Best_Values()` / `Cells()`, and removed the now unused name shorteners.
+- Rebuilt `DOCUMENTATION/Full_Document.tex`, adding `\usepackage{rotating}` and `\usepackage{graphicx}` after `\input{ex_shared}`. Test compile (10pt, 5.125in x 8.25in): no errors, no overfull boxes, every table at natural size, 70 pages.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #186 · 2026-12-20 14:03 · 📊 Data & Modeling
+
+**Query**
+> could you please add per table the mean per column and the standard deviation. I have a feeling on my results that I would like to attribute a number to be sure. (Followed by the user's draft Results paragraphs on the 3-month tables and the full LaTeX document, condensed here.)
+
+**Answer**
+- `TABLES.py`: new `Stat_Rows()` adds italic Mean and SD rows (sample SD) for every metric and confusion-matrix column. Best-configuration tables get them once, over the 7 models. Per-model appendix tables get them under each data-transform block. Captions explain both.
+- Rebuilt `DOCUMENTATION/Full_Document.tex` with the user's new Results text placed before the tables. Test compile: no errors, no overfull boxes, 70 pages.
+- Checked the draft against the CSVs (3M, best test precision per set). Confirmed: the NN LAGS gaps (0.019 winsorized; 0.065 asinh rounded, 0.066 raw), SVM winsorized's figures, Broad min FPR/FNR ~1.6x/1.9x Narrow, and the SD between models halving (FPR 6.6 -> 3.3, FNR 16.5 -> 8.3).
+- Not supported as written: "doubling or more" from PAPER to MARKET (Narrow 1.5-2.3x, Broad 1.35-2.0x); "FPR down 50-75%" (holds for LR, XGB, NN asinh on Narrow; SVM -18 to -31%; on Broad mostly -8 to -51%, LR winsorized +15%); the PAPER ROC range is 0.72-0.81, MARKET 0.82-0.90.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+
+### #187 · 2026-12-20 14:08 · 📝 Documentation / Writing
+
+**Query**
+> Replies to four review points: correct "doubling or more" by adding the values, with tables for the lowest (1.5) and largest (2.3) gains; say the FPR drop is "for some models", with the numbers and table references; change the ROC ranges; fix the two typos. (Condensed.)
+
+**Answer**
+- Precision gain is now "about 1.5 to 2.3 times". Narrow: NN Asinh 0.122 -> 0.186 (lowest), SVM winsorized 0.126 -> 0.291 (largest). Broad: 1.35x (NN Asinh) to 2.0x (SVM winsorized). Each cites its per-model table.
+- FPR: rewritten as "for some models", with every PAPER -> MARKET change and its table: Narrow LR -79%/-55%, XGB -72%, NN Asinh -58%; SVM -27%/-18%, NN winsorized -22%; Broad -51% (NN winsorized) to -8% (SVM Asinh), LR winsorized +15%.
+- ROC ranges: PAPER 0.72-0.81, MARKET 0.82-0.90. Typos fixed: "however" and "4,457".
+- Rebuilt `DOCUMENTATION/Full_Document.tex`. Test compile: no errors, no overfull boxes, no undefined references.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #188 · 2026-12-20 14:34 · 🔍 Code Review
+
+**Query**
+> (The Results text with two new paragraphs: winsorizing improves test and validation precision with no effect on ROC; ML models beat the logistic benchmark by up to 0.079 (winsorized) and 0.047 (Asinh) on Narrow, ROC better for all ML models, and on Broad the Asinh NN is worse but has better FPR, validation precision and ROC.) Seems sound for you ? (condensed)
+
+**Answer**
+- Winsorizing: test precision is better in 27 of 30 model x horizon x definition cases and validation precision in 23 of 30, so the claim holds. "No effect on ROC" does not: winsorized ROC is better in only 20 of 30 cases and moves -0.057 to +0.049 (3M Narrow: LR -0.041, NN -0.023, SVM +0.049).
+- Benchmark, Narrow: 0.079 is right (SVM winsorized). On Asinh the largest gap is 0.062 (NN 0.251 vs 0.189), not 0.047 (0.047 is XGBoost on raw vs Asinh LR). ROC is not better for all models (SVM Asinh 0.843 < 0.875). Validation precision is mostly not better than LR (NN 0.302 and 0.270, SVM Asinh 0.276 vs 0.306).
+- Benchmark, Broad: the Asinh NN sentence is inverted. It has worse FPR (18.5 vs 12.2), validation precision (0.452 vs 0.496) and ROC (0.859 vs 0.869), and only better FNR (26.3 vs 39.7) and TP.
+- Nuance: LR's FNR is clearly worse only on Asinh (63.2 vs 33.6-35.6). On winsorized data it is close to XGBoost and NN (53.0 vs 50.6 and 49.4) at a similar FPR.
+
+**Files changed:** `AI_USE.md`
+
+### #189 · 2026-12-20 14:37 · 📝 Documentation / Writing
+
+**Query**
+> Yes, correct them
+
+**Answer**
+- Added the two new paragraphs to the Results text with the corrections from #188. Winsorizing: 27/30 test and 23/30 validation precision wins, ROC not consistent (20/30, -0.057 to +0.049).
+- Benchmark, Narrow: the Asinh gap is now 0.062; the SVM Asinh exception is stated for ROC; validation precision is said not to be better; the FNR point is split by data transform. Broad: the reversed Asinh NN sentence is fixed. Grammar fixed.
+- Rebuilt `DOCUMENTATION/Full_Document.tex`. Test compile: no errors, no overfull boxes, no undefined references.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #190 · 2026-12-20 14:38 · 📝 Documentation / Writing
+
+**Query**
+> yes add the appendix label and cite it
+
+**Answer**
+- Added `\label{app:results_per_model}` under `\section{Results per models}`. The winsorizing sentence now ends "(Appendix~\ref{app:results_per_model})"; the reference resolves to "Appendix A".
+- Rebuilt `DOCUMENTATION/Full_Document.tex`. Test compile: no errors, no overfull boxes, no undefined references.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #191 · 2026-12-20 14:40 · 🐛 Debugging
+
+**Query**
+> ok maybe a gap. the winsorizing point should be only for 3 month horizon. It seems you took any horizon
+
+**Answer**
+- The user was right: the 27/30, 23/30 and 20/30 counts in #188-#190 pooled all 5 horizons. Redid them at 3 months only (3 models x 2 definitions = 6 cases).
+- 3M: test precision better in 6/6 (about +0.01 to +0.06); validation precision better in 4/6 (LR equal under Narrow at 0.306, lower under Broad, 0.486 vs 0.496); ROC better in 3/6, -0.041 to +0.049.
+- The paragraph now opens "On a 3-Month Horizon" and cites Tables best_3m_narrow and best_3m_broad instead of the appendix. The appendix label stays, but is no longer cited.
+- Rebuilt `DOCUMENTATION/Full_Document.tex`. Test compile: no errors, no overfull boxes, no undefined references.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #192 · 2026-12-20 15:58 · 📊 Data & Modeling
+
+**Query**
+> (Condensed) User pasted their draft Results paragraphs for the 6-month horizon (information preference, ~50% drop in test precision, PAPER/MARKET ROC ranges, FPR changes, 6M vs 3M FPR, FPR/FNR trade-off, Narrow vs Broad mean/SD, winsorizing, ML vs logistic regression benchmark) and asked: "Please add values and tables and what do you think about it ?"
+
+**Answer**
+- Checked each claim against the CSVs and best_6m / per-model 6M tables. Confirmed: NN winsorized prefers LAGS (0.163 vs 0.146), SVM Broad prefers LAGS/FULL, Broad higher mean but lower SD, winsorizing improves test precision 6/6, benchmark FPR best on Asinh / second on winsorized (Narrow).
+- Corrected: the precision drop from 3M to 6M is 26–43% (Narrow) and 18–35% (Broad), not ~50%. ROC is 0.74–0.79 for PAPER and 0.79–0.87 for MARKET. FPR does not fall with more information under Broad (it rises for every model except XGBoost while FNR falls). The 6M/3M FPR ratio reaches 4.3× for Narrow and 2.5× for Broad. The Broad FPR/FNR trade-off is not blurry (corr −0.88 vs −0.90 Narrow). Two benchmark exceptions were added: SVM Asinh Narrow test precision and NN Asinh Narrow ROC. On winsorized Broad data, NN and SVM beat the benchmark on both FPR and FNR.
+- Added: the bankruptcy share is unchanged across horizons, the FNR fall explains the FPR rise (cut-off moves errors from FN to FP), and SVM winsorized has the best test precision at both horizons.
+- Appended the corrected 6M text after the 3M text in `DOCUMENTATION/Full_Document.tex`. Test compile: 0 errors, 0 overfull, 0 undefined refs, 72 pages.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #193 · 2026-12-20 16:03 · ✨ Feature / Implementation
+
+**Query**
+> (Condensed) Quoting the point that the Broad FPR–FNR trade-off is not blurry: "would be nice to have a table of correlations too. add all changes in here." (pasted the full current LaTeX document). "also I hate that the text is before the tables. Please make it a fix and a page per table is a tad bit much. also it is quite compact visually. Please make it nicer visually to read without changing the text from what was agreed."
+
+**Answer**
+- `TABLES.py`: the best-configuration tables are now one portrait table per horizon, with Panel A Narrow and Panel B Broad. They use short model and fit names (legend in the caption), `\arraystretch` 1.15, and a fixed `[H]` placement. A `\PanelLabel` macro keeps the old labels (e.g. `tab:best_3m_narrow` renders "Table 10A"), so the text did not need new references. Added `Error_Correlation_Table` (`tab:error_correlations`): Pearson FPR–FNR and TP–FP correlations over the best configurations, for every horizon and definition. Blocks are marked `% --- name ---` so they can be placed in the text.
+- Results section: subsections per horizon, each table placed right before its text, and paragraph headings (Information content, False positive rate, Trade-offs between errors, Winsorizing, Benchmark comparison, Summary). Long paragraphs were split at sentence boundaries, and a script checks that the wording is unchanged. Added `\usepackage{float}`.
+- Text edits, only two: the correlation table is cited, and the Broad 6M FPR–FNR correlation is −0.87 (computed from unrounded values) instead of −0.88.
+- The 6M text agreed earlier now replaces the user's draft. Appendix per-model tables are unchanged (still one landscape page each). Test compile: 0 errors, 0 overfull boxes, 0 undefined references, 67 pages (was 72).
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #194 · 2026-12-20 16:10 · ✨ Feature / Implementation
+
+**Query**
+> Make appendix portrait
+
+**Answer**
+- `TABLES.py`: `Model_Horizon_Table` now builds one portrait `[H]` table per model and horizon, with Panel A Narrow and Panel B Broad. It uses `\footnotesize`, the short fit names T and T+V, bold for the best value within each data transform of each panel, and Mean/SD under each transform. `\PanelLabel` keeps the old labels (e.g. `tab:svm_3m_narrow` prints as "Table 26A"), so the text references still work. New combined label: `tab:<model>_<h>m`.
+- Tightened row spacing and shortened the caption so the 40-row tables fit one page with no overfull boxes. Removed `\usepackage{rotating}` (no landscape tables are left).
+- Test compile: 0 errors, 0 overfull boxes, 0 undefined references. 43 pages (was 67).
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #195 · 2026-12-20 16:12 · ✨ Feature / Implementation
+
+**Query**
+> make all correlation tables for all  horizons
+
+**Answer**
+- `TABLES.py`: added `Correlation_Matrix_Table`, one table per horizon (`tab:correlations_<h>m`). It gives Pearson correlations between test precision, test ROC, validation precision, FPR and FNR over the 7 best configurations: Narrow below the diagonal, Broad above, bold where |r| ≥ 0.8. Confusion counts are left out because FP/TN are exact functions of FPR and TP/FN of FNR (r = ±1.00).
+- Each matrix sits right after the best-configuration table of its horizon, before the text. The all-horizon FPR–FNR / TP–FP table (`tab:error_correlations`) stays in the 6M section, where the text cites it.
+- Notable patterns: FPR–FNR is strong at every horizon (−0.87 to −0.97). Validation precision correlates with FPR/FNR at 3M (Broad −0.92/0.87) and 24M (Broad −0.86). Test precision and ROC correlate at 24M (0.84 Narrow, 0.92 Broad).
+- Test compile: 0 errors, 0 overfull boxes, 0 undefined references, 46 pages.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #196 · 2026-12-20 16:28 · 📝 Documentation / Writing
+
+**Query**
+> overall there is loads and loads of numbers thrown. Maybe toning down on it ?
+
+**Answer**
+- Agreed: the text listed almost every table value. Wrote a concise version of the 3M and 6M Results text with the same headings, findings and table references. It keeps one headline number or range per claim, drops the before/after pairs for each model (the tables hold them), and gives exceptions by name rather than by value.
+- Numbers in the text: 230 → 50. Words: 1,774 → 1,082. Every remaining number was rechecked against the tables. The trade-off paragraph now cites the correlation table instead of quoting the correlations.
+- Saved as a separate `DOCUMENTATION/Full_Document_Concise.tex`, so the agreed version in `Full_Document.tex` is untouched until the user chooses. Test compile: 0 errors, 0 overfull boxes, 0 undefined references, 46 pages.
+- Open point: also move the per-horizon correlation matrices to the appendix, leaving one correlation table in the main text.
+
+**Files changed:** `DOCUMENTATION/Full_Document_Concise.tex`, `AI_USE.md`
+
+### #197 · 2026-12-20 16:31 · 🛠️ Simple Task
+
+**Query**
+> Use concise version
+
+**Answer**
+- `DOCUMENTATION/Full_Document.tex` is now the concise version (50 numbers in the 3M/6M text instead of 230). `Full_Document_Concise.tex` was removed so there is only one main file.
+- The detailed version is backed up outside the project in the session scratchpad. Compiled cleanly earlier (0 errors, 0 overfull boxes, 0 undefined references, 46 pages).
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `DOCUMENTATION/Full_Document_Concise.tex` (removed), `AI_USE.md`
+
+### #198 · 2026-12-22 13:58 · 🐛 Debugging
+
+**Query**
+> your correlation tables are weird: How does the correlation between Test prec and ROC can be 0.74 but 0.11 on the other direction ? (with a screenshot of the 12-month correlation table)
+
+**Answer**
+- The values were right but the layout was misleading: one matrix held both definitions, Narrow below the diagonal (0.11) and Broad above it (0.74). A correlation has no direction.
+- `TABLES.py`: `Correlation_Matrix_Table` now prints two lower-triangular matrices side by side, headed "Narrow definition" and "Broad definition", with 1 on the diagonal. Each pair of metrics appears once per definition. The caption was updated.
+- Only the five correlation tables were swapped in `Full_Document.tex`. Test compile: 0 errors, 0 overfull boxes, 0 undefined references, 46 pages.
+- Caveat given: each correlation uses only 7 configurations, so moderate values are noisy.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #199 · 2026-12-22 14:27 · 📊 Data & Modeling
+
+**Query**
+> (Condensed) Pasted a draft of the 12-month Results text (information content, false positive rate, winsorizing, benchmark, summary). "here is what I saw for 12 months. More or less still same things. Would be nice to have a table would show per model whether winsorizing improved the metric on the horizon. It would be in the appendix. At the moment the tables are all over the place before the section after the section etc."
+
+**Answer**
+- 12M text checked against the CSVs. Confirmed: MARKET best for 4 of 7 models, neural networks FULL 0.154 vs 0.136, FPR 0.9% with FNR 90.2%, winsorizing 6/6 test and 5/6 validation precision.
+- Corrected: the summary said higher FPR and lower FNR, but it is the reverse (Narrow mean FPR 22.3% to 13.2%, FNR 23.6% to 55.7%; Broad FPR flat, FNR up). PAPER to MARKET gains are 1.3–1.8x (Narrow) and 1.1–1.4x (Broad). Added benchmark exceptions for ROC-AUC and SVM winsorized Narrow (level with the benchmark). Filled in the ROC ranges.
+- `TABLES.py`: added `Winsorizing_Table` (`tab:winsorizing`), improved / worse / equal per horizon, model, metric and definition. Totals out of 30: test precision 27, FPR 21, FNR 9.
+- Fixed an earlier error in the 3M text: validation precision improves in 3 of 6 cases with two ties, not 4 of 6.
+- Layout: each horizon starts on a new page with heading, one table, then text. All correlation tables moved to appendix B, winsorizing table in appendix C.
+- Open point: "test precision" is average precision (threshold-free), so statements that fewer FP "drive" it are not strictly correct in the 3M and 6M text.
+- Test compile: 0 errors, 0 overfull boxes, 0 undefined references, 46 pages.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #200 · 2026-12-22 14:31 · 📝 Documentation / Writing
+
+**Query**
+> Yes, reword them
+
+**Answer**
+- Test precision is average precision (over all cut-offs), so it cannot be "driven" by false positives at one cut-off. Reworded the closing sentence of the "False positive rate" paragraph in the 3M and 6M sections to describe the errors at the validation cut-off only.
+- 3M: for the models with the largest FPR decreases (Narrow), far fewer false alarms, but most also detect fewer bankruptcies (e.g. logistic regression on Asinh, TP 173 to 93).
+- 6M: fewer false alarms with a small loss in detected bankruptcies under Narrow, more detected bankruptcies at the cost of more false alarms under Broad.
+- Added one sentence in Data & Methodology: test and validation precision refer to AP, while FPR, FNR and the confusion matrix are measured at the selected cut-off.
+- Test compile clean (0 errors, 0 overfull boxes, 0 undefined references).
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #201 · 2026-12-22 14:31 · ⚙️ Setup & Config
+
+**Query**
+> also I see a large gap on the right. Could you please try to make the page have more width ? or is it define somewhere else ?
+
+**Answer**
+- The narrow width comes from the SIAM class (`siamart171218`), not from the document. Added a `geometry` override in the preamble: `textwidth=6.5in, textheight=8.5in, centering` (1in side margins on letter paper), plus a header-width fix that only applies if the class uses fancyhdr.
+- Main best-configuration tables raised from `\footnotesize` to `\small`, since there is now room.
+- Test compile with a stand-in class: 0 errors, 0 overfull boxes, 0 undefined references, 45 pages. Not tested with the real SIAM class.
+- Caveat given: a SIAM journal submission must keep the class's own width, so the block should be removed in that case.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #202 · 2026-12-22 14:34 · 🐛 Debugging
+
+**Query**
+> table still renders above the title : (with a screenshot of the 12-month table printed above the heading "6.3. 12-Month Horizon.")
+
+**Answer**
+- Cause: the SIAM class uses run-in headings, which are printed only when the next text starts. A table right after a heading therefore comes out above it. The local stand-in class used normal headings, so earlier tests missed it.
+- Reproduced by giving the stand-in run-in headings, then fixed with a `\HeadingBreak` macro that prints the heading at once. Added after the 5 horizon headings, appendix B and C, and the 5 appendix A sub-headings. Each appendix A model now starts on a new page.
+- Added 6pt between every table and its caption (the caption touched the bottom rule).
+- `TABLES.py` generates the same headings and spacing.
+- Checked: all titles come before their tables. Test compile: 0 errors, 0 overfull boxes, 0 undefined references, 45 pages. Real SIAM class not available locally.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #203 · 2026-12-22 16:24 · 📝 Documentation / Writing
+
+**Query**
+> (Condensed) "I see more or less the same outcomes for 18 months. Same metric dependent best model. Same trade-offs. Concluding that Winsorizing is great to improve precision by having better FPR but still model dependent. Machine learning models still beating the benchmark on test precision, overall ROC LR is better. Other metrics is as before model dependent. Complete please my draft:" (18-month table and partial draft pasted)
+
+**Answer**
+- Completed all six 18M paragraphs, checked against the CSVs.
+- Confirmed: MARKET best for 5 of 7 (Narrow) and 3 of 7 (Broad), logistic regression 0.098 vs 0.093, mean FPR similar to 12M, ROC-AUC/validation precision correlation 0.96 (Broad), ML ahead of the benchmark on test precision.
+- Filled in: MARKET over PAPER 1.1–1.7x (Narrow) and 1.05–1.6x (Broad); ROC-AUC 0.65–0.73 to 0.74–0.80.
+- Corrected: MARKET is close to FULL only for winsorized SVM, not SVM on Asinh. LR leads ROC-AUC only under Narrow (0.769 vs 0.768 and 0.767) and on Asinh under Broad. Winsorizing improves test precision in 4 of 6 cases (6 of 6 before), but ROC-AUC and validation precision in 6 of 6.
+- Not written: that winsorizing improves precision through a better FPR, since average precision does not depend on the cut-off.
+- Test compile run with SIAM-style headings; real class not available locally.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #204 · 2026-12-23 10:14 · 📊 Data & Modeling
+
+**Query**
+> (Condensed) Pasted a partial 24-month draft (information content, FPR, trade-offs, benchmark). "here for 24 months. Overall same findings as 18 months from my observation. Please complete. Also please add to tables accuracy, recall, and f1 scores as these are in so far used in both papers. will need to compare them even when accuracy makes no sense and a section will given to it. You can use the space by set to put it a single letter and similarly for Data."
+
+**Answer**
+- `TABLES.py`: accuracy, recall and F1 computed from the test confusion matrix and added to the 5 best-configuration tables and the 20 per-model tables. Data and Set shown as one letter (R/W/A, P/F/L/M), with a legend in the captions. Previously shown numbers checked as unchanged.
+- Methodology: definitions of accuracy, recall and F1 added. F1 uses the precision at the cut-off, not average precision.
+- 24M text completed, with the missing Winsorizing and Summary paragraphs. PAPER to MARKET gains: 1.3–1.5x (Narrow), 1.2–1.4x (Broad).
+- Corrected: under Broad on winsorized data only neural networks beat logistic regression (SVM and XGBoost slightly behind); the Broad FPR rise is not slight (21.7% to 29.1%); neural networks on winsorized data lead on test precision, ROC-AUC and validation precision under both definitions.
+- Pointed out for the accuracy section: predicting no bankruptcy at all gives 94–97% accuracy, more than every best configuration.
+- Test compile: 0 errors, 0 overfull boxes, 0 undefined references, 47 pages. Real SIAM class not available locally.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #205 · 2026-12-23 10:29 · 💡 Opinion / Advice
+
+**Query**
+> (Two PDFs attached: Shetty et al. 2022 and Barboza et al. 2017) "For Shetty they report only the number of bankrupt but don't see the percentage of bankruptcy. For Barboza they use same dataset as me from Compustat but on a smaller time sample and we have a different methodology by fact that only companies that go bankrupt with minimum of three year data is kept. I am more permissive and complete with values when not seen."
+
+**Answer**
+- Shetty: share not stated, but the precision and recall of Table 2 imply a roughly balanced test set (about 42–51% bankrupt).
+- Barboza: training set balanced (449/449), test set 133 bankrupt of 13,300 (1.0%), so less balanced than this project (4.0% Narrow, 5.4% Broad at 12M). Corrects the hint given in #204.
+- Three-year rule applies to bankrupt firms in training only; test needs one year. Bankruptcies come from the NYU Salomon Center, only the financials from Compustat, and Canadian firms are included.
+- Accuracy and F1 depend on the bankruptcy share; recommended ROC-AUC, recall, FPR and balanced accuracy, at the 12M horizon. On these the project is below both papers (ROC-AUC 0.78–0.83 against 0.85–0.93 for comparable Barboza models).
+- Flagged: Barboza's abstract gives 69% accuracy for logistic regression, but its Table 6 gives 76.3%; the document quotes 69%.
+- Open point: whether to write the comparison section and table.
+
+**Files changed:** `AI_USE.md`
+
+### #206 · 2026-12-23 10:34 · 📚 Explanation
+
+**Query**
+> (Quoting the ROC-AUC / balanced accuracy table of #205) "how did you get these numbers ?"
+
+**Answer**
+- ROC-AUC: read from the papers (Shetty text and Figure 2, Barboza Table 6) and from this project's 12M test scores.
+- Balanced accuracy: computed as (recall + 1 − FPR) / 2, from the class recalls in Shetty's Table 2, the confusion matrices in Barboza's Table 6 and this project's 12M confusion matrices. Neither paper reports it.
+- Project ranges: 7 model and data combinations x 2 definitions, best fit by test precision for each set.
+- Caveat added: balanced accuracy depends on the cut-off (chosen here by MCC), so ROC-AUC is the cleaner comparison.
+
+**Files changed:** `AI_USE.md`
+
+### #207 · 2026-12-23 10:47 · 📝 Documentation / Writing
+
+**Query**
+> (Condensed) "I address it here:" followed by the data split paragraph, extended with: unlike Barboza and Shetty we do not balance bankrupt and healthy firms to simulate a real-life situation, accuracy provides little information since classifying all companies as healthy would be 94–97% accurate, above the reported 87% and 82–83%, so average precision is more relevant.
+
+**Answer**
+- Confirmed: 94–97% (94.3% to 96.6% over the test sets), the 87% and 82–83% figures, and the choice of average precision.
+- Corrected: Barboza balances the training set only (test set 1% bankrupt); Shetty's balance is inferred from its results, not stated.
+- Added: class weights are tested as a hyperparameter (not for neural networks), so "we do not balance" applies to the sample only; ROC-AUC is preferred against the papers, since average precision depends on the bankruptcy share.
+- Inserted as its own paragraph after the data split paragraph. Test compile run.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #208 · 2026-12-23 10:53 · 📊 Data & Modeling
+
+**Query**
+> can you please also do a table of best hyperparameter set per models ? Put this into the appendix by itself. It could be useful to have a look. Not sure yet if relevant to talk about it.
+
+**Answer**
+- `TABLES.py`: added `Hyperparameter_Table`, one table per model with the hyperparameters of the best configurations (rows of the best-configuration tables), by horizon, data and definition. New appendix D "Selected hyperparameters", not cited in the text.
+- Added a "Tied" column: combinations not significantly worse than the best one on validation AP. Often most or all of the top 50 candidates are tied (logistic regression 20–50, neural networks 4–50, XGBoost 23–50, SVM 7–28 of 44).
+- Reading: no stable best set; the validation data rarely separates the combinations. Advice: one or two sentences in the methodology at most.
+- Test compile: 0 errors, 0 overfull boxes, 0 undefined references, 49 pages.
+
+**Files changed:** `Support_Files/Resources/TABLES.py`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #209 · 2026-12-23 11:00 · 💡 Opinion / Advice
+
+**Query**
+> add only appendix so far. I see some balanced meaning that comparison could be done technically.
+
+**Answer**
+- Appendix D kept as is, no sentence added to the text.
+- Balanced class weights make training similar to Barboza's balanced training set, but do not change the test set (4.0% / 5.4% bankrupt at 12M against 1.0% for Barboza and about half for Shetty). Accuracy and F1 remain not comparable; ROC-AUC is.
+- At 12M, balanced weights were selected for all 4 logistic regressions and both winsorized SVMs, not for SVM on Asinh or XGBoost; neural networks have no class weights.
+
+**Files changed:** `AI_USE.md`
+
+### #210 · 2026-12-25 09:50 · 📝 Documentation / Writing
+
+**Query**
+> could you please add the details on the implementation section and the diagrams as in documentation the appendix ? as well as the appendix with ratios calculation : here is the latest draft : (full LaTeX document pasted, about 220,000 characters, not reproduced here)
+
+**Answer**
+- The pasted draft is the new base of `Full_Document.tex`; its text is unchanged. Added: section 5 Implementation, Appendix D (formula of every variable, with Compustat codes) and Appendix E (data pipeline and one diagram per model, redrawn in TikZ from the `*_FLOW.md` files and the README, with the horizons updated to 3, 6, 12, 18, 24).
+- Found while checking the code: every feature set, PAPER included, also contains a size class (`ADD_MARKET_CAP = True`), and FULL also contains `FILING_GAP`. The draft says PAPER only has three ratios. Without the size class (same firms and hyperparameters, arcsinh logistic regression and raw XGBoost, train fit), PAPER ROC-AUC falls by 0.01 to 0.08; test precision changes by -0.02 to +0.004.
+- Two other mismatches with the methodology: the forward-fill is one quarterly row, not one month; monthly prices and returns come from Compustat's monthly security file, CRSP only gives delistings.
+- Open point: describe the size class in the text, or rerun the models without it.
+- Test compile with a stand-in class: 0 errors, 0 overfull boxes, 0 undefined references, 52 pages. Not checked on Overleaf.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #211 · 2026-12-25 10:21 · 📝 Documentation / Writing
+
+**Query**
+> Describe it
+
+**Answer**
+- Size class now described in the abstract, methodology (PAPER has four variables), comparison with the literature (text and table caption) and conclusion. The comparison also reports the check without it: ROC-AUC 0.01 to 0.08 lower for logistic regression (arcsinh) and XGBoost, with the same firms and hyperparameters. No model rerun, no result changed.
+- Corrected in the methodology: forward-fill of one quarter at most (not one month); monthly returns from Compustat, delistings from CRSP and Compustat; FULL also contains the months since the previous statement; the winsorized data has no tail flags; the scaler is estimated again for the train + validation refit.
+- Test compile with a stand-in class: 0 errors, 0 overfull boxes, 0 undefined references, 52 pages.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #212 · 2026-12-25 10:24 · 📚 Explanation
+
+**Query**
+> what is this additional cap that you say because I do not recall having that implemented in the code
+
+**Answer**
+- `CAP` is a size class from 1 (under $50m) to 5 (over $10bn), based on market capitalisation. It is computed in `Data_Cleaner.py` (`Define_Market_Cap_Quarterlies`, limits in `CONFIG.CAPS`) and added to the ratio lists in `RATIOS.py` when `ADD_MARKET_CAP = True`.
+- It entered the code on 2026-12-07, commit `ca490ed` ("Added market cap information"). Entries #113 to #115 of this log cover its debugging, and a later query mentions adding the cap information without improvement.
+- `RATIOS_PAPER.append("CAP")` puts it in PAPER as well, so every configuration and every published score uses it.
+- Open point: keep it as described in the report, or remove it from PAPER and rerun.
+
+**Files changed:** `AI_USE.md`
+
+### #213 · 2026-12-25 10:25 · 📝 Documentation / Writing
+
+**Query**
+> ahh this cap. ok add it in the methodology
+
+**Answer**
+- The size class stays in the models. The methodology paragraph on PAPER already mentioned it (#211); it now also gives how it is computed (market capitalisation at the end of the quarter) and the limits of the five classes.
+- Added one caveat: the limits are not adjusted for inflation, so a class does not mean the same size in 1970 and in 2025.
+- Test compile with a stand-in class: 0 errors, 0 overfull boxes, 0 undefined references, 52 pages. No model rerun.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #214 · 2026-12-25 10:27 · 📝 Documentation / Writing
+
+**Query**
+> great, please have a look at the consistency of wordings, using same terms for one concept, if PAPER is written like this so no paper, etc. Check grammar, wording etc
+
+**Answer**
+- One term per concept in the whole report: PAPER/FULL/LAGS/MARKET without quotes, "configuration" (not "set"), "firm" (not "company"), "false positives" (not "false alarms"), "arcsinh" (not "Asinh"), "US-listed firms", "the Narrow/Broad definition", "at the 3-month horizon", "delisting" (not "exit"), "filing gap". Spelling is American throughout.
+- Table headers: "Set" became "Conf."; "firm-months" became "firms" (one row per firm).
+- Grammar corrected, mostly in the Research Question; the three points are now questions. Abbreviations are defined at first use (ROA, ROE, BVPS, EPS, DPS, NIMTA, CASHMTA, FPR, FNR, SVM, ROC-AUC). "Healthy firms" is defined as all firms labeled 0.
+- Checked: all 790 result rows are identical before and after; test compile with 0 errors, 0 overfull boxes, 0 undefined references, 52 pages.
+- Open points: the methodology says results "change only marginally from one horizon to the next", which the Results contradict; `TABLES.py` still writes the old terms.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #215 · 2026-12-25 10:58 · 📝 Documentation / Writing
+
+**Query**
+> Correct it
+
+**Answer**
+- Removed "while the results change only marginally from one horizon to the next" from the rolling-horizon passage of the methodology, since the Results show test precision falling by about a third from 3 to 6 months (Narrow definition).
+- The reason given for not using a rolling horizon is now only the cost: about five times as many models.
+- Test compile with a stand-in class: 0 errors, 0 overfull boxes, 0 undefined references.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
