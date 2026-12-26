@@ -281,6 +281,8 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 252 | 2026-12-26 20:03 | 🛠️ Simple Task | Turn off the review mode of the SIAM template (line numbers and notice) |
 | 253 | 2026-12-26 20:05 | 📝 Documentation / Writing | Update the README to the current code and results |
 | 254 | 2026-12-26 20:09 | ⚙️ Setup & Config | Ignore the data and cache zip in Git |
+| 255 | 2026-12-26 20:12 | 🛠️ Simple Task | Automatic notification: background file check finished (no user request) |
+| 256 | 2026-12-26 20:21 | ⚙️ Setup & Config | Check that requirements.txt is up to date and installs on another machine |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -3442,3 +3444,27 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Checked with Git: the archive is ignored, and `DOCUMENTATION/ADA_Project.zip` is not affected. Nothing committed.
 
 **Files changed:** `.gitignore`, `AI_USE.md`
+
+### #255 · 2026-12-26 20:12 · 🛠️ Simple Task
+
+**Query**
+> (Automatic notification, not a message from the user) Background command "Rewrite the outdated README parts and check claims, files and links" completed (exit code 0)
+
+**Answer**
+- The leftover file search of #253 finished without errors. The same file names had already been checked another way, so nothing changed.
+- Logged because the Stop hook asks for an entry for every turn.
+
+**Files changed:** `AI_USE.md`
+
+### #256 · 2026-12-26 20:21 · ⚙️ Setup & Config
+
+**Query**
+> please as last check, check if the requirements.txt is up to date. I did a pip freeze but could also fail from laptop experience
+
+**Answer**
+- Up to date: the 38 packages match the project environment, and every package the code imports is listed.
+- But a plain `pip install -r requirements.txt` failed: `torch==2.15.0+cu134` (CUDA build) is not on the standard package index. Replaced by `torch==2.15.0`; all other versions unchanged. File saved as UTF-8 instead of UTF-16.
+- Tested: clean installation in an empty Windows environment; versions also found for Mac (Apple Silicon) and Linux. Python 3.12 or later is needed.
+- README setup steps simplified, with the CUDA build as an option. A new `pip freeze` would bring the `+cu134` back.
+
+**Files changed:** `requirements.txt`, `README.md`, `AI_USE.md`

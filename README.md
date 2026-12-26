@@ -186,17 +186,21 @@ Bankruptcy_Prediction/
 
 ### 1. Install
 
-The project runs on Python 3.14. `requirements.txt` lists the exact versions used, with the CUDA 13.4 build of PyTorch, which comes from the PyTorch package index:
+The project was developed on Python 3.14; the packages need Python 3.12 or later. `requirements.txt` lists the exact versions used:
 
 ```bash
 git clone https://github.com/M-MaireHEC/Bankruptcy_Prediction.git
 cd Bankruptcy_Prediction
 python -m venv venv
 venv\Scripts\activate          # Windows (source venv/bin/activate on macOS/Linux)
-pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu134
+pip install -r requirements.txt
 ```
 
-No GPU is needed: the models run on the CPU by default (`USE_GPU` in `CONFIG.py`). Without this build, install the standard `torch` package instead.
+No GPU is needed: the models run on the CPU by default. To train XGBoost on an NVIDIA GPU, set `USE_GPU = True` in `CONFIG.py` and install the CUDA build of PyTorch first:
+
+```bash
+pip install torch==2.15.0+cu134 --index-url https://download.pytorch.org/whl/cu134
+```
 
 ### 2. Add the data
 
