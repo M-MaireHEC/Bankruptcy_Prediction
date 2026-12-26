@@ -130,6 +130,21 @@ def Keep_Primary_Issue(ret_df:pl.DataFrame, link_df:pl.DataFrame) -> pl.DataFram
             .drop("PRIMARY_ID"))
     return df
 
+#Monthly total returns from CRSP (MthRet, dividends and delisting return included), replacing the Compustat ones (TRT1M)
+#Matched on the security (LPERMNO of the kept issue = CRSP PERMNO) and the month; TOTAL_RETURN_M stays in percent
+#Prices, shares and the exit timing stay on Compustat, so the rows and the labels do not depend on the source of the returns
+#Null if CRSP has no return that month (e.g. the stock left the exchange but still trades over the counter): no fallback on Compustat
+#A total loss (-100%, only in a delisting month) has no log return: null as well, otherwise -inf spreads to the rolling windows
+def Add_CRSP_Returns(ret_df:pl.DataFrame) -> pl.DataFrame:
+    crsp = (pl.scan_parquet(PARQUET_DIR/PARQUET_NAMES["CRSP"])
+            .select(pl.col("PERMNO").alias("LPERMNO"),
+                    pl.col("MthCalDt").str.to_date("%Y-%m-%d").dt.month_end().alias("DATE"),
+                    pl.when(pl.col("MthRet") > -1).then(pl.col("MthRet") * 100).otherwise(None).alias("TOTAL_RETURN_M"))
+            #CRSP repeats a month with several distributions or a change of description: the return is the same on each row
+            .unique(subset=["LPERMNO", "DATE"], keep="first")
+            .collect())
+    return ret_df.drop("TOTAL_RETURN_M").join(crsp, on=["LPERMNO", "DATE"], how="left")
+
 #Reorder the entries per GVKEY first then by DATE
 def Order_GVKEY_DATE(df:pl.DataFrame) -> pl.DataFrame:
     df = df.sort("GVKEY","DATE",descending=False)
@@ -323,6 +338,8 @@ def build(horizons:list = HORIZONS, max_gap:int = MAX_GAP_MONTHS) -> pl.DataFram
     RET_DF = Pre_clean("Returns")
     #One share class per firm-month (otherwise firms with several classes appear twice)
     RET_DF = Keep_Primary_Issue(ret_df=RET_DF, link_df=Link_DF)
+    #Total returns from CRSP instead of Compustat
+    RET_DF = Add_CRSP_Returns(ret_df=RET_DF)
     #Geometric returns on the monthly file, before the quarterly join drops the months in between
     RET_DF = GEOM_RET(ret_df=RET_DF)
     #Market value, excess returns, volatility, relative size and price, also on the monthly file
