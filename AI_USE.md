@@ -242,6 +242,45 @@ The index gives a quick overview; the full entries are in the log below it, olde
 | 213 | 2026-12-25 10:25 | 📝 Documentation / Writing | Complete the description of the size class in the methodology |
 | 214 | 2026-12-25 10:27 | 📝 Documentation / Writing | Check the report for consistent terms, grammar and wording |
 | 215 | 2026-12-25 10:58 | 📝 Documentation / Writing | Remove the claim that results change only marginally between horizons |
+| 216 | 2026-12-25 15:41 | 📚 Explanation | Which libraries pip refused to download, and why the install failed |
+| 217 | 2026-12-25 15:42 | 🐛 Debugging | Fix the failed install and the missing vortex module on Nuvolos |
+| 218 | 2026-12-25 16:04 | 🐛 Debugging | Find why the quarterly parquet file cannot be read on Nuvolos |
+| 219 | 2026-12-25 16:06 | 🐛 Debugging | Split the three raw files cut off during the Nuvolos upload |
+| 220 | 2026-12-25 16:10 | 🐛 Debugging | Interpret the new, smaller file sizes on Nuvolos |
+| 221 | 2026-12-25 16:12 | 🐛 Debugging | Rejoin command failed on Nuvolos because the parts were not there |
+| 222 | 2026-12-25 16:12 | 🐛 Debugging | Rejoin the parts from the folder where they were uploaded on Nuvolos |
+| 223 | 2026-12-25 16:13 | 🐛 Debugging | Find why the rejoined files fail their checksums on Nuvolos |
+| 224 | 2026-12-26 10:29 | 📊 Data & Modeling | Check whether the monthly stock returns come from CRSP or Compustat |
+| 225 | 2026-12-26 10:32 | ✨ Feature / Implementation | Take the monthly stock returns from CRSP instead of Compustat |
+| 226 | 2026-12-26 10:33 | 📊 Data & Modeling | Compare the LAGS and MARKET entries before and after the switch to CRSP returns |
+| 227 | 2026-12-26 10:38 | 📊 Data & Modeling | Follow the retraining with CRSP returns, compare with the published results, then update the report or report back |
+| 228 | 2026-12-26 10:49 | 📊 Data & Modeling | Run the Broad definition once the Narrow run has finished |
+| 229 | 2026-12-26 10:52 | 📚 Explanation | Why the retraining is only a little quicker although PAPER and FULL do not change |
+| 230 | 2026-12-26 10:59 | ⚙️ Setup & Config | Run Broad alongside Narrow: possible on this computer, partly; not on Claude's cloud |
+| 231 | 2026-12-26 11:26 | 🛠️ Simple Task | Progress of the Narrow and Broad retraining runs |
+| 232 | 2026-12-26 11:33 | 📊 Data & Modeling | First comparison: Narrow logistic regression with CRSP returns against the published scores |
+| 233 | 2026-12-26 11:44 | 🛠️ Simple Task | Whether Claude can see the user's laptop |
+| 234 | 2026-12-26 11:46 | 🛠️ Simple Task | Narrow runs on the desktop, Broad planned on the laptop |
+| 235 | 2026-12-26 11:47 | ⚙️ Setup & Config | Only monitor; run Broad on the desktop unless the user reports the laptop run |
+| 236 | 2026-12-26 12:32 | 📊 Data & Modeling | Interim comparison for Narrow: scores, hyperparameters and logistic regression weights |
+| 237 | 2026-12-26 12:33 | 💡 Opinion / Advice | Whether to reuse the selected hyperparameters to shorten training |
+| 238 | 2026-12-26 12:41 | 📝 Documentation / Writing | Supervise both runs, update the report with the CRSP results, check the new sections, continue the PowerPoint and write a 10-minute video script |
+| 239 | 2026-12-26 13:28 | 📊 Data & Modeling | Continuation of #238 (automatic event, no user message): Narrow run finished, Broad started |
+| 240 | 2026-12-26 14:26 | 📊 Data & Modeling | Continuation of #238 (automatic event, no user message): Broad logistic regression finished and compared |
+| 241 | 2026-12-26 14:34 | 🛠️ Simple Task | Progress check of the Broad run |
+| 242 | 2026-12-26 15:24 | 🛠️ Simple Task | Progress check of Broad's SVM run |
+| 243 | 2026-12-26 15:35 | 📝 Documentation / Writing | Continuation of #238 (automatic event, no user message): Broad finished; report, slides and video script updated with the CRSP results |
+| 244 | 2026-12-26 17:25 | 📝 Documentation / Writing | AI use paragraph of the report extended with the help on text, tables, diagrams, slides and video script |
+| 245 | 2026-12-26 19:16 | 📝 Documentation / Writing | Overleaf project: title and author name, missing reference for the MARKET ratios, references before the appendix, appendices in the order of the text |
+| 246 | 2026-12-26 19:20 | 📝 Documentation / Writing | Cite Campbell et al. (2008) for the Broad definition of bankruptcy |
+| 247 | 2026-12-26 19:21 | 📝 Documentation / Writing | Remove the big gaps of the report and add a table of contents |
+| 248 | 2026-12-26 19:42 | 📝 Documentation / Writing | Group the hyperparameter tables on one page of the methodology |
+| 249 | 2026-12-26 19:47 | 🛠️ Simple Task | Whether the Broad cache is in the project's cache folder: it was missing, now copied |
+| 250 | 2026-12-26 19:53 | 📝 Documentation / Writing | Hyperparameter tables fixed right after the text that mentions them |
+| 251 | 2026-12-26 20:01 | 📚 Explanation | Where the line numbers and the "for review purposes only" notice of the report come from |
+| 252 | 2026-12-26 20:03 | 🛠️ Simple Task | Turn off the review mode of the SIAM template (line numbers and notice) |
+| 253 | 2026-12-26 20:05 | 📝 Documentation / Writing | Update the README to the current code and results |
+| 254 | 2026-12-26 20:09 | ⚙️ Setup & Config | Ignore the data and cache zip in Git |
 <!-- INDEX-END: add new index rows directly above this line -->
 
 ---
@@ -2928,3 +2967,478 @@ The index gives a quick overview; the full entries are in the log below it, olde
 - Test compile with a stand-in class: 0 errors, 0 overfull boxes, 0 undefined references.
 
 **Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #216 · 2026-12-25 15:41 · 📚 Explanation
+
+**Query** (pip output condensed)
+> what libraries did it decide not to download ? [pasted pip error: many versions ignored because they "require a different python version" (1.6.2-1.10.1, 1.21.2-1.21.6), then "Could not find a version that satisfies the requirement torch==2.15.0+cu134"]
+
+**Answer**
+- The "Ignored" lines are old versions, not skipped libraries; pip does not name the packages, but the numbers match old SciPy and NumPy releases. They are harmless: `requirements.txt` pins newer versions.
+- The real failure is `torch==2.15.0+cu134`: the CUDA build is not on PyPI, which only offers plain `2.15.0`. pip stops there, so nothing from that command is installed.
+- Suggested fix: add PyTorch's cu134 index with `--extra-index-url`, or pin `torch==2.15.0`. Neither was run.
+
+**Files changed:** `AI_USE.md`
+
+### #217 · 2026-12-25 15:42 · 🐛 Debugging
+
+**Query** (terminal output only, condensed)
+> [the same pip error on torch==2.15.0+cu134, now from a Nuvolos terminal, then `python main.py` failing with "ModuleNotFoundError: No module named 'vortex'" in IMPORTS.py]
+
+**Answer**
+- One cause for both: pip aborted on torch, so nothing in `requirements.txt` was installed, including `vortex-data`, which provides the `vortex` module.
+- Fix: rerun the install with `--extra-index-url https://download.pytorch.org/whl/cu134`. Checked that this index has Linux builds of torch 2.15.0+cu134 for Python 3.11 to 3.15.
+- Without a GPU, the smaller CPU build works too: pin `torch==2.15.0+cpu` and use the `/cpu` index. The neural network is already set to the CPU, and XGBoost falls back to it.
+- Not run on Nuvolos.
+
+**Files changed:** `AI_USE.md`
+
+### #218 · 2026-12-25 16:04 · 🐛 Debugging
+
+**Query** (terminal output only, condensed)
+> [traceback from `main.py` on Nuvolos: `build()` → `Pre_clean("Quarterly")` → `pl.read_parquet` fails with "parquet: File out of specification: The file must end with PAR1 or PARE"]
+
+**Answer**
+- The packages now import; the copy of `quarterly_financials.parquet` on Nuvolos is damaged, most likely an incomplete upload.
+- All 12 local raw parquet files start and end with `PAR1`; the local quarterly file is 196,977,373 bytes. The code is not the cause.
+- Fix: compare file sizes and end markers on Nuvolos, then upload the damaged files again. Not checked on Nuvolos.
+
+**Files changed:** `AI_USE.md`
+
+### #219 · 2026-12-25 16:06 · 🐛 Debugging
+
+**Query** (terminal output only, condensed)
+> [sizes and end markers of the 12 raw parquet files on Nuvolos: 9 end in PAR1; CRSP_STOCKS (79691776 bytes), quarterly_financials (80740352) and stock_prices (78643200) do not]
+
+**Answer**
+- Three files are cut off on Nuvolos, each at 75-77 MiB; the other nine match the local sizes.
+- Split the three local files into 14 parts of at most 40 MB in `Support_Files/Data/Raw Data/Upload_Parts/` (ignored by git), with a `checksums.txt`. The rejoined parts are identical to the originals, which are unchanged.
+- Next: upload the folder, rejoin with `cat` and verify with `sha256sum -c` on Nuvolos. Not done yet.
+
+**Files changed:** `Support_Files/Data/Raw Data/Upload_Parts/` (new), `AI_USE.md`
+
+### #220 · 2026-12-25 16:10 · 🐛 Debugging
+
+**Query** (terminal output only, condensed)
+> [second size check on Nuvolos: 8 of the 12 raw parquet files are now incomplete, most at 13-14 MiB, including five that were complete at 16:06]
+
+**Answer**
+- Files that were complete four minutes earlier are now smaller, so they are being overwritten: most likely a new upload of the whole folder that is still running (inferred from the sizes, not confirmed).
+- Advice: do not run `main.py` yet; repeat the size check. Growing sizes mean the upload is running; unchanged sizes mean it stopped.
+- If it stops short, check free space with `df -h /files`, then upload the five smaller files one at a time and use `Upload_Parts` for the three large ones.
+
+**Files changed:** `AI_USE.md`
+
+### #221 · 2026-12-25 16:12 · 🐛 Debugging
+
+**Query** (terminal output only, condensed)
+> [the rejoin command on Nuvolos: "No such file or directory" for all `Upload_Parts` files and for `checksums.txt`]
+
+**Answer**
+- `Upload_Parts` is not at the expected place on Nuvolos: not uploaded yet, or uploaded elsewhere.
+- Side effect of the command given in #219: it had no check for missing parts, so it emptied the three (already incomplete) parquet files on Nuvolos. The originals on the PC are not affected.
+- Gave a safer command that rejoins inside `Upload_Parts` and moves the files only after the checksums pass.
+- `PAR1` alone is no longer proof for these three files if an upload was running at the same time; the checksum is.
+
+**Files changed:** `AI_USE.md`
+
+### #222 · 2026-12-25 16:12 · 🐛 Debugging
+
+**Query** (terminal output only, condensed)
+> [`find` on Nuvolos lists all 14 parts and `checksums.txt` inside `Support_Files/Data/Raw Data/Parquet/`]
+
+**Answer**
+- All 14 parts are there, but inside `Parquet` instead of a separate `Upload_Parts` folder. No need to move them.
+- Gave a rejoin command that reads them from `Parquet`, builds the files in a temporary `Rejoined` folder and moves them only after the checksums pass.
+- Open: whether the parts uploaded completely (the checksums will tell), and the five other files that were incomplete at 16:10.
+
+**Files changed:** `AI_USE.md`
+
+### #223 · 2026-12-25 16:13 · 🐛 Debugging
+
+**Query** (terminal output only, condensed)
+> [the rejoin command on Nuvolos: all three rejoined files FAILED their checksums]
+
+**Answer**
+- Most likely the parts were still uploading: the command ran within about a minute of them being found on Nuvolos. Not confirmed.
+- The check did its job: nothing in `Parquet` was replaced.
+- Gave a command that compares the 14 parts and the five other incomplete files with their expected sizes and shows which are short, plus the free space. The size check was tested on the local files.
+- Next: rerun the rejoin command once every line says `ok`.
+
+**Files changed:** `AI_USE.md`
+
+### #224 · 2026-12-26 10:29 · 📊 Data & Modeling
+
+**Query**
+> stock returns are from CRSP not Compustat. The sentence might be confusing but wanted to check : (screenshot of the first sentence of Data & Methodology)
+
+**Answer**
+- The returns used by the models are Compustat's: `Data_Cleaner.py` takes them from `stock_prices.parquet` (Compustat items PRCCM and TRT1M, keyed by GVKEY). That file also carries the CRSP identifier LPERMNO.
+- `CRSP_STOCKS.parquet` does contain CRSP returns (`MthRet`), but the code only reads its delisting columns.
+- Checked on 4,006,867 matched firm-months: 67% of the returns are identical in both files, and 9% differ by more than 1 percentage point, so TRT1M is not a copy of the CRSP return.
+- Sentence split in two to make this clear. `README.md` still says that monthly prices and returns come from CRSP (not changed).
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #225 · 2026-12-26 10:32 · ✨ Feature / Implementation
+
+**Query**
+> Let's replace in the code to be CRSP returns not compustats.
+
+**Answer**
+- New function `Add_CRSP_Returns` in `Data_Cleaner.py`, called in `build()` before the returns are used: `TOTAL_RETURN_M` is now the CRSP return (`MthRet`), matched on PERMNO and month. It feeds the average returns, the volatility, the excess returns and the market return.
+- Prices, shares and the exit timing stay on Compustat, so the firms and labels do not change. No fallback on Compustat when CRSP has no return. A return of -100% (delisting month only) is set to missing, since its log is infinite.
+- Tested by building into a separate folder. The project's data, models and results have NOT been rebuilt: they still use Compustat returns, and so does the report.
+- README data table and pipeline diagram corrected (returns: CRSP; prices and shares: Compustat).
+
+**Files changed:** `Support_Files/Resources/Data_Cleaner.py`, `README.md`, `AI_USE.md`
+
+### #226 · 2026-12-26 10:33 · 📊 Data & Modeling
+
+**Query**
+> check how different are then the entries for LAGS and Market
+
+**Answer**
+- Same rows and labels in all 30 files (5 horizons, 2 definitions, 3 splits). Only return variables change: 4 of 64 in LAGS (`GEOM_RET_3M/6M/9M/12M`) and 7 of 74 in MARKET (the same 4 + `EXRET_3M`, `EXRET_12M`, `SIGMA_12M`). PAPER and FULL are identical.
+- The average return and excess return values correlate at 0.95 to 0.99 with the old ones, volatility at 0.98 to 0.99; the median change is about 0. On the test set, less than 1% of the return entries move by more than 1 percentage point. Differences are concentrated in the training period.
+- Slightly more missing values on the test set (e.g. 3-month average return: about 0% to 1-2% of healthy firms).
+- Refit of logistic regression (arcsinh) and XGBoost with the published hyperparameters, train fit, 40 cases: test precision changes by -0.018 to +0.008 and ROC-AUC by -0.027 to +0.005, slightly negative on average. The old data reproduces the published scores. SVM and neural networks not tested, hyperparameters not re-tuned.
+
+**Files changed:** `AI_USE.md`
+
+### #227 · 2026-12-26 10:38 · 📊 Data & Modeling
+
+**Query**
+> I started to run main.py to retrain check for results when it is done. compare with what we have and do the necessary changes if numbers are close. Should they be so far that it changes the results then do not do anything and report to me
+
+**Answer**
+- Run checked: started at 10:36 with the CRSP returns code, data rebuilt at 10:36. It only covers the Narrow definition (`LABEL_SCHEME = "NARROW"`); Broad needs a second run.
+- Results based on Compustat returns (tables and saved runs) copied to `Support_Files/Results/Backup_Compustat_Returns` before being overwritten.
+- Rule agreed: update the report only if the numbers are close and the conclusions hold; otherwise change nothing and report. Comparison still to be done when the run ends.
+
+**Files changed:** `Support_Files/Results/Backup_Compustat_Returns/` (new), `AI_USE.md`
+
+### #228 · 2026-12-26 10:49 · 📊 Data & Modeling
+
+**Query**
+> Yes, run Broad
+
+**Answer**
+- Agreed: once the Narrow run (started by the user) ends and its result files are complete, `LABEL_SCHEME` is switched to `"BROAD"`, `main.py` is run, then the setting is put back to `"NARROW"`.
+- Not started in parallel: the workers reload `CONFIG.py`, so changing it during the Narrow run could mix the two definitions.
+- Comparison with the published results follows once both runs are done (see #227).
+
+**Files changed:** `AI_USE.md`
+
+### #229 · 2026-12-26 10:52 · 📚 Explanation
+
+**Query**
+> should it be quicker though than the 3 hours because of configs that are not impacted by that change ?
+
+**Answer**
+- Yes, but only partly: about 2h25 instead of 3h for Narrow (estimate from the December timings). Neural network, XGBoost and SVM reuse their saved grid fits when the data is unchanged (PAPER, FULL); logistic regression has no cache and is fully retrained.
+- Share of the December grid time spent on PAPER + FULL (Narrow): neural network 47%, XGBoost 12%, SVM 8%. LAGS and MARKET are the slow part for XGBoost and SVM.
+- Broad: SVM fits can be reused directly. The neural network and XGBoost fits of December are stored under another cache folder (they were run before `main.py`), so `main.py` would not find them. Plan: copy them to the folder `main.py` reads before starting Broad (the function code is identical, checked).
+
+**Files changed:** `AI_USE.md`
+
+### #230 · 2026-12-26 10:59 · ⚙️ Setup & Config
+
+**Query**
+> I will let you supervise. Can the broad ans narrow run in parallel or on your cloud ?
+
+**Answer**
+- Parallel: partly. Logistic regression uses 2 to 3 of the 16 threads, so Broad's data build and logistic regression were started at 11:01 while Narrow runs. Neural network, XGBoost and SVM use every core: Broad's start only when Narrow has finished, to avoid overloading the computer.
+- Broad runs in a separate temporary copy of the code (only difference: `LABEL_SCHEME = "BROAD"`), with its own data, cache and results, so the two runs cannot mix. The saved December Broad fits were copied there for reuse. The project's `CONFIG.py` is not changed. This replaces the plan of #228.
+- Cloud: not used. The raw WRDS data is licensed, is not in the GitHub repository, and would have to be uploaded.
+
+**Files changed:** `AI_USE.md`
+
+### #231 · 2026-12-26 11:26 · 🛠️ Simple Task
+
+**Query**
+> check progress of both runs
+
+**Answer**
+- Narrow (11:27): logistic regression 8 of 10 parts done (3 to 18 months, both data transforms), 24 months in progress; then neural network, XGBoost, SVM. Estimated end around 13:15.
+- Broad (11:27): logistic regression 2 of 10 parts done (3 months), about 15 minutes for the first horizon, no error. Its other models start after Narrow. Estimated end around 15:30 to 16:00.
+- No score table written yet: logistic regression writes it at the very end, so nothing to compare so far.
+
+**Files changed:** `AI_USE.md`
+
+### #232 · 2026-12-26 11:33 · 📊 Data & Modeling
+
+**Query**
+> report already when one logistic regression is done.
+
+**Answer**
+- Narrow logistic regression (benchmark) finished at 11:32; 80 configurations compared with the published table. PAPER and FULL are identical, as expected.
+- LAGS and MARKET: mean change of test precision +0.002 / -0.001, of ROC-AUC +0.002 / +0.003. The best feature set is the same in all 10 cases (5 horizons, 2 data transforms).
+- Largest move: 6 months. Best test precision falls from 0.152 to 0.130 (winsorized) and from 0.140 to 0.125 (arcsinh).
+- FPR and FNR of the best configurations move more (e.g. 24 months winsorized: FNR 42.9% to 27.4%), because new hyperparameters and a new cut-off are selected in 80% of the LAGS and MARKET cases. Statements on errors will need checking.
+- No conclusion drawn yet: the comparison between models needs the other three models. Report not changed.
+
+**Files changed:** `AI_USE.md`
+
+### #233 · 2026-12-26 11:44 · 🛠️ Simple Task
+
+**Query**
+> by any chance do you see my laptop?
+
+**Answer**
+- Checked what this session can reach: it runs on the desktop computer (no battery), with no SSH configuration, no network drive and no other Claude session visible. Remote Control is off, so sessions on other computers would not be listed.
+- So the laptop is not reachable from here at the moment. Both runs continue on the desktop.
+
+**Files changed:** `AI_USE.md`
+
+### #234 · 2026-12-26 11:46 · 🛠️ Simple Task
+
+**Query**
+> I will run broad on my laptop. because narrow is here correct ?
+
+**Answer**
+- Yes, Narrow runs on the desktop. Broad's logistic regression also runs there, in a separate copy.
+- A copy-ready folder for the laptop was considered, then dropped after the next message (#235).
+
+**Files changed:** `AI_USE.md`
+
+### #235 · 2026-12-26 11:47 · ⚙️ Setup & Config
+
+**Query**
+> just monitor. I will run it but assume that if I do not report that you still need to run Broad here
+
+**Answer**
+- Agreed: both runs are only monitored. When Narrow ends, Broad's neural network, XGBoost and SVM start on the desktop, unless the user has reported a laptop run.
+- Laptop checklist: the switch to CRSP returns is committed on `main`, so the laptop needs the latest version from GitHub, the raw data (not in the repository) and `LABEL_SCHEME = "BROAD"`.
+
+**Files changed:** `AI_USE.md`
+
+### #236 · 2026-12-26 12:32 · 📊 Data & Modeling
+
+**Query**
+> so far how far off are the weights and the results ?
+
+**Answer**
+- Narrow, logistic regression, neural network and XGBoost done (SVM still running). PAPER and FULL are identical. In LAGS and MARKET the mean change of test precision is between -0.003 and +0.010, and of ROC-AUC within 0.003, but single cases move up to 0.064 (neural network, 6 months: 0.146 to 0.210; XGBoost, 3 months: 0.236 to 0.287).
+- Selected hyperparameters: the same in 20% of the LAGS/MARKET cases for logistic regression and the neural network, in none for XGBoost.
+- Logistic regression weights with the published hyperparameters (Broad, arcsinh, 3, 12 and 24 months): correlation 0.986 to 0.996 between old and new, 9 or 10 of the 10 largest weights kept.
+- The ranking of the models may change at 3 and 6 months; decided once SVM is done. Report not changed.
+- Broad's logistic regression had stopped at 11:49 on a chart export error (not a training error); restarted at low priority with every part saved and chart errors no longer fatal, in the separate copy only.
+
+**Files changed:** `AI_USE.md`
+
+### #237 · 2026-12-26 12:33 · 💡 Opinion / Advice
+
+**Query**
+> would there be also a way to cut the train by putting the selected weights or rather not ?
+
+**Answer**
+- Possible (only the refits would be left, minutes instead of hours), but not recommended for the published results: the hyperparameters were selected on Compustat returns, most selections change with CRSP, and the report says they are selected on the validation set.
+- Useful as a robustness check: it separates the effect of the data from the effect of the new selection. The earlier check with fixed hyperparameters gave a mean change of -0.0015 in test precision.
+
+**Files changed:** `AI_USE.md`
+
+### #238 · 2026-12-26 12:41 · 📝 Documentation / Writing
+
+**Query** (condensed; the full LaTeX draft and the PowerPoint were attached)
+> ok make sure that everything runs as I will need to be be AFK. What you will have to do is to monitor both runs while periodically check if one gets stuck. Change the report accordingly with new numbers. Here is the latest draft with some new sections for you also to check. [...] in methodology add also paragrpahs style as done later in doc. Report the big changes. Then prepare a proposition of a script for a 10 min video. I have started a powerpoint that I want you to continue with and do some styling with it. It will be the support of the video. Assume that I will not be here for an extended amount of time and possibly until the end of the run. Is tasks clear ?
+
+**Answer**
+- Automatic watch on both runs (stuck process, low memory or disk); Broad's other models start here when the Narrow run ends.
+- Report draft: 16 paragraph headings in the methodology, CRSP wording, new sections checked, AI use paragraph corrected and an appendix listing the requests of this log.
+- PowerPoint: the 5 existing slides restyled and completed, 10 slides added, with charts read from the result tables and the narration in the speaker notes; script of about 10 minutes.
+- Open when this entry was written: the final numbers in the report, slides and script wait for the end of both runs.
+
+**Files changed:** `AI_USE.md` (report, slides and script are prepared outside the project until the results are final)
+
+### #239 · 2026-12-26 13:28 · 📊 Data & Modeling
+
+**Query**
+> (No user message: automatic notice that the Narrow run had ended. Continuation of #238.)
+
+**Answer**
+- Narrow finished with all four models at 13:28. Broad's neural network, XGBoost and SVM started here in a separate copy; its logistic regression had already been running (3 and 6 months done).
+- Published against new results for Narrow: PAPER and FULL unchanged, mean test precision of the best configurations 0.239 to 0.248 at 3 months and 0.071 to 0.071 at 24 months, best ROC-AUC at 12 months 0.827 to 0.829.
+- Main conclusions hold for Narrow: MARKET beats PAPER everywhere, and machine learning wins 24 of 25 comparisons against logistic regression (21 of 25 before).
+- Detailed statements at 6, 18 and 24 months change (error rates, winsorizing, best model); noted for the rewrite once Broad is done. Report not changed yet.
+
+**Files changed:** `AI_USE.md`
+
+### #240 · 2026-12-26 14:26 · 📊 Data & Modeling
+
+**Query**
+> (No user message: automatic notice that Broad's logistic regression had ended. Continuation of #238.)
+
+**Answer**
+- Broad logistic regression done at 14:26: PAPER and FULL identical; in LAGS and MARKET test precision changes by -0.002 on average and by 0.006 at most, ROC-AUC by 0.018 at most.
+- Broad neural network also done (14:09); XGBoost nearly done; SVM next. Report not changed yet.
+
+**Files changed:** `AI_USE.md`
+
+### #241 · 2026-12-26 14:34 · 🛠️ Simple Task
+
+**Query**
+> check progress of the Broad run
+
+**Answer**
+- Three of the four Broad models are done: logistic regression, neural network and XGBoost (14:29). SVM is running (3 months, MARKET configuration) and uses about 13 of the 16 processor threads; not stuck.
+- Expected end around 15:30 to 15:45, estimated from the earlier Broad SVM run. The report, slides and script are updated after that.
+
+**Files changed:** `AI_USE.md`
+
+### #242 · 2026-12-26 15:24 · 🛠️ Simple Task
+
+**Query**
+> check progress of the SVM run
+
+**Answer**
+- 8 of the 10 parts of Broad's SVM are done (3 to 18 months); 24 months on arcsinh data is running, winsorized data comes last. Not stuck: about 14 of the 16 processor threads in use.
+- Expected end around 15:40. The report, slides and script are updated after that.
+
+**Files changed:** `AI_USE.md`
+
+### #243 · 2026-12-26 15:35 · 📝 Documentation / Writing
+
+**Query**
+> (No user message: automatic notice that the Broad run had ended. Continuation of #238.)
+
+**Answer**
+- Broad finished with all four models; its tables, saved models and charts were copied into the project, after a backup of the published ones.
+- Report: all 33 results tables regenerated, 33 results paragraphs rewritten where needed, literature table and conclusion updated, 16 paragraph headings added to the methodology, new appendix listing the requests of this log.
+- Main conclusions hold: MARKET beats PAPER in all 70 comparisons, machine learning beats logistic regression in 41 of 50 (42 before), best ROC-AUC at 12 months 0.83.
+- Main changes: winsorizing helps less consistently (3 of 6 cases at 3 months instead of 6); at 18 months machine learning now also wins in ROC-AUC; at 24 months neural networks stand out only under the Broad definition; at 3 months under the Broad definition only SVM beats the benchmark.
+- PowerPoint of 15 slides with speaker notes and a script of about 10 minutes. Not tested: the real SIAM class and Overleaf.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `DOCUMENTATION/Results_Tables.tex`, `DOCUMENTATION/Best_Configurations_Tables.tex`, `DOCUMENTATION/Video_Presentation.pptx`, `DOCUMENTATION/Video_Script.md`, `Support_Files/Results/` (Broad results and backup of the old charts), `AI_USE.md`
+
+### #244 · 2026-12-26 17:25 · 📝 Documentation / Writing
+
+**Query**
+> Yes as it is part of the transparency
+
+**Answer**
+- Answer to the question whether to add the help with the report, slides and script to the AI use paragraph.
+- The paragraph now also names: drafting, completing and correcting parts of the text, grammar, tables and diagrams, comparing the text with the results, and the slides and script of the video. The rest of the paragraph is unchanged.
+- Error corrected: the `Full_Document.tex` delivered with #243 had Claude's test preamble instead of the SIAM one (class, title, author). The SIAM preamble is restored; the text was not affected.
+- The appendix listing the requests was refreshed up to this entry. Open point: the author still has to read the parts rewritten on 26 December, since the paragraph says every text was checked.
+
+**Files changed:** `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #245 · 2026-12-26 19:16 · 📝 Documentation / Writing
+
+**Query**
+> @"C:\Users\marti\Downloads\ADA_Project.zip" can you please rename it add my name. I do not see where to do it in the file structure. Also there is a reference that is missing not to be put into the literature for the ratios. Please put the references before the appendix and the appendix order should be the one as the text goes on. Here is the zip of it :
+
+**Answer**
+- The title and author are set in `ex_shared.tex` (not in the main file): SIAM's example title, authors and funding note replaced by the report's title and Martin Maire.
+- Missing reference: Campbell, Hilscher and Szilagyi (2008), named in the code as the source of the MARKET variables; now cited in the MARKET paragraph of the methodology, not in the literature review. The Barboza et al. entry was also corrected (the authors' names were printed wrongly; volume and pages added).
+- References now come before the appendix. Appendices follow the order in which the text cites them: diagrams, variables, use of AI tools, results per model, correlations, winsorizing. The results per model were never cited, so one short introduction was added at the start of the Results.
+- Compiled for the first time with the real SIAM class from the zip.
+
+**Files changed:** `DOCUMENTATION/ADA_Project.zip`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #246 · 2026-12-26 19:20 · 📝 Documentation / Writing
+
+**Query**
+> Yes, cite it
+
+**Answer**
+- Answer to the question whether to cite Campbell et al. (2008) for the Broad definition too, as the code comment does.
+- One sentence added in the "Delisting reasons" paragraph: the Broad definition is similar to their "failure", which also counts firms delisted for financial reasons, but it does not use their default (D) credit rating criterion. Checked online against summaries of the paper.
+- Overleaf zip and report rebuilt with the real SIAM class.
+
+**Files changed:** `DOCUMENTATION/ADA_Project.zip`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #247 · 2026-12-26 19:21 · 📝 Documentation / Writing
+
+**Query**
+> also make it remove the big gaps please :  and add a table of content. (with an image of the first page, mostly empty below the abstract)
+
+**Answer**
+- Table of contents added below the abstract (sections, horizons, references, appendices). The SIAM class turns it off, so it is defined in `ex_shared.tex`.
+- Gaps: forced page breaks removed, no more vertical stretching, text can fill the pages around the methodology tables. The results tables by horizon and the XGBoost tables may break between Panel A and Panel B, with the header repeated. The list of AI requests is one table instead of 8.
+- No text or number changed, except the introduction of the AI appendix (one table instead of 8). Fewer pages: 54 instead of 60 or less. Remaining space: mainly the full-page diagrams and tables of the appendix.
+
+**Files changed:** `DOCUMENTATION/ADA_Project.zip`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #248 · 2026-12-26 19:42 · 📝 Documentation / Writing
+
+**Query**
+> there is an issue where the hyperparameters table is scattered through the methodology.
+
+**Answer**
+- Caused by the change of #247, which let text flow between these tables.
+- The five hyperparameter tables (Tables 2 to 6) are now one block on a single page, right after the "Models" paragraph: XGBoost and neural network side by side, then the layers, SVM and logistic regression. The text fills the page before and continues after them. Contents and numbering unchanged.
+- The captions of the tables that can break between panels now always stay with the table.
+
+**Files changed:** `DOCUMENTATION/ADA_Project.zip`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #249 · 2026-12-26 19:47 · 🛠️ Simple Task
+
+**Query**
+> did you make sure to put the cache of broad in the cache folder btw ?
+
+**Answer**
+- No: only the Broad tables, saved models and charts had been copied. The 22,300 missing cached results (240 MB) are now in `Support_Files/Cache`; nothing was overwritten.
+- Tested on samples for the neural network, SVM and XGBoost at every horizon: the current code finds the Broad results in the project's cache. Logistic regression does not use this cache.
+- Open points: the 105 Broad files in `Data/Split Data` still come from the 8 December run (Compustat returns), and the "DATA and CACHE" zip made at 19:48 does not contain the new Broad cache. Not changed; the user was asked.
+
+**Files changed:** `Support_Files/Cache/` (Broad results added), `AI_USE.md`
+
+### #250 · 2026-12-26 19:53 · 📝 Documentation / Writing
+
+**Query**
+> update the latex file and make sure that hyper parameters tables are right after their mention even if a page break would be needed
+
+**Answer**
+- Tables 2 to 6 now have a fixed position directly after the "Models" paragraph that mentions them, with no text in between; a page break can only come between two tables. Before, the paragraphs on model selection and metrics came first.
+- The histogram (Figure 2) is shown at 90% width, so that the first two tables fit on the page of their mention.
+- Table contents, numbering and text unchanged. Report and Overleaf zip rebuilt with the real SIAM class.
+
+**Files changed:** `DOCUMENTATION/ADA_Project.zip`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #251 · 2026-12-26 20:01 · 📚 Explanation
+
+**Query**
+> Is this btw expected or did I change something that should not ? (with images of the "This manuscript is for review purposes only." footer and of the line numbers)
+
+**Answer**
+- Expected: both come from the `review` option on the `\documentclass` line of the SIAM template, not from a change by the user.
+- To remove both, delete `review,` from that line of `ex_article.tex`. Tested on a copy with the real SIAM class. The report itself was not changed; the user was asked.
+
+**Files changed:** `AI_USE.md`
+
+### #252 · 2026-12-26 20:03 · 🛠️ Simple Task
+
+**Query**
+> Yes, turn it off
+
+**Answer**
+- `review` removed from the `\documentclass` line: the line numbers and the "for review purposes only" notice are gone. Text, tables and layout unchanged (54 pages).
+- Report and Overleaf zip rebuilt with the real SIAM class.
+
+**Files changed:** `DOCUMENTATION/ADA_Project.zip`, `DOCUMENTATION/Full_Document.tex`, `AI_USE.md`
+
+### #253 · 2026-12-26 20:05 · 📝 Documentation / Writing
+
+**Query**
+> just update the readme please.
+
+**Answer**
+- Added: main results with a table per horizon and definition, the Narrow and Broad definitions, the four sets of variables, model selection, and Campbell et al. (2008) in the references.
+- Corrected: period covered, number of bankruptcies (12-month maximum gap instead of 24), horizons, metrics, folder layout, limitations, and setup steps (`requirements.txt`, `main.py`, one run per definition).
+- Checked: the results table matches the report (10 of 10 rows), the bankruptcy counts come from the cleaned dataset, and the linked files exist. The installation steps were not run.
+- Correction to #252: with the two new log rows, the report has 55 pages, not 54.
+
+**Files changed:** `README.md`, `AI_USE.md`
+
+### #254 · 2026-12-26 20:09 · ⚙️ Setup & Config
+
+**Query**
+> Yes, ignore it
+
+**Answer**
+- `/Support_Files/*.zip` added to `.gitignore`, so the 4 GB data and cache archive (licensed WRDS data) cannot be committed by accident.
+- Checked with Git: the archive is ignored, and `DOCUMENTATION/ADA_Project.zip` is not affected. Nothing committed.
+
+**Files changed:** `.gitignore`, `AI_USE.md`
